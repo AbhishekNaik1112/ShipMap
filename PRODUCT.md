@@ -14,7 +14,7 @@ ShipMap is a free, open-source, project-driven engineering roadmap for applied s
 
 ## 3. Curriculum Taxonomy (10 Tracks)
 
-| Track | Title | Phase 1 Status |
+| Track | Title | Current Status |
 | :--- | :--- | :--- |
 | `00` | Shared Engineering Foundation | Active (2 projects, 3+ exercises each) |
 | `01` | Core SDE / SWE | Metadata & DAG node |
@@ -34,7 +34,13 @@ ShipMap is a free, open-source, project-driven engineering roadmap for applied s
 3. **Exercise:** 1–3 hour atomic engineering step with problem statement, expected behavior, `Try First` mental-model prompts, `Explicit Scope Guardrails`, and `Verification Spec`.
 4. **Concept:** Crisp 2–3 sentence definition, authoritative human sources (with real ISBNs/RFCs/URLs), and a 3-question diagnostic quiz (`Expected Answer`, `Explanation`, `Common Misconception`).
 
-## 4. Explicit Boundaries & Non-Goals
+## 4. Focus Studio & Local-First Execution Model
+
+- **Zero Signup Required:** Workspaces, named code snapshots, per-exercise Markdown notes, diagnostic quiz state, and editor preferences (Standard/Vim, font size) persist locally in the browser via IndexedDB (`Dexie.js`).
+- **In-Browser Tier 1 WASM Execution:** Python (`Pyodide` + `pytest`), SQL (`PGlite` PostgreSQL in WASM), and Node/TypeScript (`WebContainers`) execute inside COOP/COEP-isolated `/studio/*` routes without server compute cost.
+- **Client-Side BYO-PDF Reader:** Learners attach their own local textbook PDFs to `books.yaml` citations using the browser's Origin Private File System (OPFS) + `react-pdf` with dark-mode inversion—zero files ever leave the learner's machine.
+
+## 5. Explicit Boundaries & Non-Goals
 
 - **No Low-Level Systems/Kernel Track:** OS kernels, device drivers, bare-metal firmware, x86/ARM assembly, custom allocators, and compiler backend codegen are strictly out of scope.
 - **No AI Tutor / Chat Sidebar:** The platform never replaces human-authored reading or problem solving with conversational AI explanations.
