@@ -6,7 +6,6 @@ apps/web/next-env.d.ts
 
 # Build & export artifacts
 dist/
-apps/web/public/exports/*.zip
 
 # Quality & audit outputs
 impeccable.sarif
