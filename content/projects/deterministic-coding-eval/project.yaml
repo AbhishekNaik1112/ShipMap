@@ -1,0 +1,27 @@
+id: deterministic-coding-eval
+track_id: 07-benchmark-engineering
+title: Deterministic Coding Eval Harness with pass@k
+difficulty: intermediate
+estimated_hours: 9
+runtime_tier: local_cli
+stack:
+  - Python 3.11+
+  - Pydantic v2
+  - Subprocess Sandboxing
+  - pytest
+builds_on:
+  - cli-http-task-runner
+first_pass: Define a canonical task/trial JSONL schema, run candidate solutions inside timeout-bounded isolated subprocesses, and report unbiased pass@k scores with Chen et al.'s estimator.
+final_capstone: Execute multi-sample coding evaluations end-to-end from a JSONL task suite through isolated subprocess grading into a reproducible JSON and Markdown pass@k summary report.
+read_and_investigate:
+  - repo: openai/human-eval
+    url: https://github.com/openai/human-eval
+    target_paths:
+      - human_eval/evaluation.py
+      - human_eval/execution.py
+    focus_question: How does human-eval isolate generated code execution from the evaluation process and compute unbiased pass@k across unequal sample counts?
+exercises:
+  - 01-task-trial-schema
+  - 02-isolated-subprocess-grader
+  - 03-pass-at-k-reporter
+license: CC-BY-4.0

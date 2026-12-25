@@ -1,0 +1,28 @@
+id: structured-tool-agent/01-strict-schema-extractor
+slug: 01-strict-schema-extractor
+title: Schema-Validated Extraction & Targeted Retry Repair
+order: 1
+estimated_minutes: 90
+runtime_tier: local_cli
+concepts:
+  - json-schema-structured-output
+  - cli-argument-parsing
+  - tool-validation-guardrails
+try_first:
+  - Test extracting JSON payloads wrapped inside ```json fences or preceded by brief prose without breaking on nested braces inside JSON string values.
+  - Design the error feedback string passed to the model callback so it names exact failing field paths and expected types.
+scope_guardrails:
+  - Use an injected completion callable (messages -> str) rather than binding to a live vendor SDK.
+  - Limit validation retries to max_retries <= 3 with explicit ExtractionFailedError when exhausted.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_schema_extractor.py -v
+  rubric:
+    - Extracts valid JSON from fenced markdown blocks and validates against extra='forbid' Pydantic models.
+    - On ValidationError or JSONDecodeError, sends diagnostic error message to completion_fn and succeeds on repaired output.
+    - Exhausting max_retries raises ExtractionFailedError containing the last validation errors.
+starter_files:
+  - schema_extractor.py
+test_files:
+  - test_schema_extractor.py
+license: CC-BY-4.0

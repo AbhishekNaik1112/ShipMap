@@ -1,0 +1,28 @@
+id: grounded-hybrid-rag/01-bm25-passage-chunker
+slug: 01-bm25-passage-chunker
+title: Deterministic Passage Chunker & BM25Okapi Index
+order: 1
+estimated_minutes: 90
+runtime_tier: local_cli
+concepts:
+  - bm25-lexical-scoring
+  - vector-cosine-similarity
+  - citation-grounding-verification
+try_first:
+  - Verify edge cases in sliding-window chunking when overlap >= chunk_size (must raise ValueError) or when text is shorter than chunk_size.
+  - Check what happens to BM25 IDF when a query token appears in more than half of all corpus chunks versus zero chunks.
+scope_guardrails:
+  - Use whitespace/alphanumeric lowercase tokenization; do not add stemming or external NLP dependencies.
+  - Keep BM25 corpus index in memory rather than persisting inverted postings to disk.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_bm25_chunker.py -v
+  rubric:
+    - Chunks maintain deterministic doc_id:idx IDs, overlap bounds, and cover every token at least once.
+    - BM25 saturation prevents repeated spam of a single term from infinitely scaling score.
+    - Unknown query tokens or empty queries return 0.0 scores cleanly without division errors.
+starter_files:
+  - bm25_index.py
+test_files:
+  - test_bm25_chunker.py
+license: CC-BY-4.0

@@ -1,0 +1,28 @@
+id: calibrated-llm-judge/03-leakage-canary-scanner
+slug: 03-leakage-canary-scanner
+title: N-Gram Contamination & Canary-GUID Leakage Scanner
+order: 3
+estimated_minutes: 90
+runtime_tier: local_cli
+concepts:
+  - benchmark-leakage-audit
+  - deterministic-eval-sandboxing
+  - cli-argument-parsing
+try_first:
+  - Normalize whitespace, punctuation, and case before sliding n-gram windows so line-wrapping or minor comment edits do not hide leaked prompts.
+  - Test why n = 8 avoids false alarms on common 3-word phrases while catching copied benchmark problems.
+scope_guardrails:
+  - Scan in-memory benchmark samples against reference corpus documents using token n-grams and exact canary tokens.
+  - Do not connect to external web search or Hugging Face Hub APIs.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_leakage_scanner.py -v
+  rubric:
+    - Detects canary GUID matches immediately regardless of surrounding whitespace.
+    - Detects whitespace-reformatted copied prompts via normalized n-gram overlap (n >= 8).
+    - Keeps unrelated boilerplate code free of false-positive contamination flags.
+starter_files:
+  - leakage_scanner.py
+test_files:
+  - test_leakage_scanner.py
+license: CC-BY-4.0

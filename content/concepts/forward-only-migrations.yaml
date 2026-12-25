@@ -1,0 +1,34 @@
+id: forward-only-migrations
+title: Forward-Only Schema Migrations & Checksum Tracking
+license: CC-BY-4.0
+definition: >-
+  Forward-only migrations evolve a database schema through numbered, immutable SQL
+  scripts recorded in a schema_migrations table alongside a cryptographic checksum.
+  Verifying checksums before applying pending migrations detects accidental edits to
+  already-applied history across environments.
+tags:
+  - sql
+  - migrations
+  - devops
+sources:
+  - source_id: cosmic-python
+    section: "Chapter 2: Repository Pattern & Schema Evolution"
+  - source_id: repo-sqlite-utils
+    section: "sqlite_utils/db.py — Safe Schema Inspection & Evolution"
+    url: https://github.com/simonw/sqlite-utils
+quiz:
+  - id: mig-immutable-applied
+    question: Why should a migration runner abort if the SHA-256 checksum of an already-applied migration file changes?
+    expected_answer: Modifying a previously applied script means staging or production databases will silently diverge from fresh databases built from scratch.
+    explanation: Once a migration version is recorded in schema_migrations, any subsequent schema change must be authored as a new higher-numbered migration file.
+    common_misconception: Editing 001_init.sql after deployment to add a missing column instead of creating 002_add_column.sql.
+  - id: mig-transactional-apply
+    question: What happens if a migration file contains three DDL statements and the third fails without wrapping the migration in a transaction?
+    expected_answer: The first two statements remain applied while schema_migrations lacks the version entry, leaving the database in a half-migrated broken state.
+    explanation: Applying each migration file and inserting its schema_migrations record inside a single transaction prevents partial DDL application when supported by the engine.
+    common_misconception: Recording the migration version before executing its SQL or ignoring partial-failure cleanup.
+  - id: mig-forward-only-down
+    question: Why do many production teams prefer forward-only fix migrations over relying on automated down migrations during incidents?
+    expected_answer: Down migrations that drop columns or tables destroy live data written after deploy and are rarely tested under production load.
+    explanation: Rolling forward with an additive, backward-compatible migration preserves newly written rows and avoids irreversible data loss during rollbacks.
+    common_misconception: Assuming running a down script cleanly restores the exact pre-deploy state without data loss.

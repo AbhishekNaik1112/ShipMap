@@ -1,0 +1,28 @@
+id: mcp-spec-to-pr-pipeline/02-spec-context-packer
+slug: 02-spec-context-packer
+title: Spec-First Context Packer & Token Budgeter
+order: 2
+estimated_minutes: 90
+runtime_tier: local_cli
+concepts:
+  - spec-driven-context-engineering
+  - mcp-json-rpc-protocol
+  - cli-argument-parsing
+try_first:
+  - Partition inputs into pinned (spec, contract, test) files and optional context files before applying the token budget.
+  - Ensure sorting uses deterministic lexicographical path tie-breaking so output never varies across operating systems.
+scope_guardrails:
+  - Estimate tokens using a deterministic character heuristic (Math.ceil(text.length / 4)) rather than loading a WASM BPE tokenizer.
+  - Deduplicate repeated file paths by retaining the highest-priority role entry.
+verification_spec:
+  mode: contract_tests
+  command: node --test tests/context_packer.test.ts
+  rubric:
+    - Pinned spec and test files are always included first when budget allows, raising BudgetExceededError if pinned files alone exceed maxTokens.
+    - Duplicate file entries are deduplicated without dropping pinned status.
+    - Output bundle preserves deterministic ordering across identical runs.
+starter_files:
+  - context_packer.ts
+test_files:
+  - context_packer.test.ts
+license: CC-BY-4.0

@@ -1,0 +1,36 @@
+id: deterministic-eval-sandboxing
+title: Isolated Eval Execution & Failure Taxonomy
+license: CC-BY-4.0
+definition: >-
+  Evaluating generated code in the harness's own Python process exposes the eval
+  runner to state pollution, sys.modules leaks, and runaway infinite loops.
+  Deterministic grading runs each trial inside an isolated working directory and
+  subprocess with strict timeouts, scrubbed environment variables, and distinct
+  status codes (passed, failed, timed_out, error).
+tags:
+  - evaluation
+  - sandboxing
+  - benchmarks
+sources:
+  - source_id: repo-inspect-ai
+    section: "src/inspect_ai/util/_sandbox — Isolated Task Execution"
+    url: https://github.com/UKGovernmentBEIS/inspect_ai
+  - source_id: repo-human-eval
+    section: "human_eval/execution.py — Unreliable Code Execution Harness"
+    url: https://github.com/openai/human-eval
+quiz:
+  - id: eval-sandbox-inprocess
+    question: Why is executing model-generated code via exec() inside the main evaluation harness process unsafe even for non-malicious models?
+    expected_answer: Generated code can mutate global modules, exhaust memory, hang indefinitely in an infinite loop, or leak environment secrets across subsequent benchmark trials.
+    explanation: Running each trial in a fresh temporary directory and subprocess isolates state, allows hard SIGKILL timeouts, and prevents cross-trial contamination.
+    common_misconception: Thinking in-process exec() with a custom globals dictionary prevents infinite loops or sys.modules side effects.
+  - id: eval-timeout-vs-fail
+    question: Why should an eval harness distinguish timed_out and runtime_error from failed assertion outcomes?
+    expected_answer: Mixing infinite loops or missing imports into a single binary fail masks whether the model got logic wrong, wrote O(2^n) code, or hit an environment bug.
+    explanation: Granular failure taxonomies separate harness infrastructure bugs from genuine algorithmic failures during model diagnostics.
+    common_misconception: Collapsing every non-zero subprocess exit into a generic failed flag without capturing stderr or timeout status.
+  - id: eval-env-scrubbing
+    question: Why should an eval subprocess strip host API keys and irrelevant environment variables before running candidate code?
+    expected_answer: Scrubbing env vars prevents candidate code or imported packages from accidentally reading credentials or altering locale/timezone behavior across runs.
+    explanation: Passing an explicit minimal environment (e.g., PATH, PYTHONNOUSERSITE, deterministic TZ/LC_ALL) makes grading reproducible and safer.
+    common_misconception: Calling subprocess.run() with default env=None, which inherits all host secrets and developer shell variables.

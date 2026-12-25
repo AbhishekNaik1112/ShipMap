@@ -1,0 +1,23 @@
+id: 07-benchmark-engineering
+number: "07"
+title: Benchmark & Evaluation Engineering
+tagline: Isolated coding eval harnesses, unbiased pass@k estimators, calibrated LLM judges, and contamination-resistant benchmark hygiene.
+status: active
+core_focus:
+  - Reproducible task/trial eval contracts
+  - Isolated subprocess execution & failure taxonomy
+  - Unbiased pass@k & bootstrap confidence intervals
+  - Judge bias mitigation, Cohen's kappa & leakage audits
+primary_stack:
+  - Python
+  - pytest
+  - Subprocess Sandboxes
+  - Statistical Eval
+builds_on_tracks:
+  - 00-foundation
+  - 05-genai-engineering
+projects:
+  - deterministic-coding-eval
+  - calibrated-llm-judge
+planned_projects: []
+license: CC-BY-4.0

@@ -1,0 +1,28 @@
+id: grounded-hybrid-rag/03-citation-entailment-verifier
+slug: 03-citation-entailment-verifier
+title: Claim-Level Citation Parser & Grounding Verifier
+order: 3
+estimated_minutes: 90
+runtime_tier: local_cli
+concepts:
+  - citation-grounding-verification
+  - reciprocal-rank-fusion
+  - json-schema-structured-output
+try_first:
+  - "Identify all failure cases for a cited claim: missing citation tag, unknown chunk ID not in retrieved_chunks, or cited chunk lacking key claim terms."
+  - Decide how to handle multi-citation sentences like [doc:1][doc:2] when computing citation precision and recall.
+scope_guardrails:
+  - Implement deterministic lexical-overlap entailment scoring (token precision/coverage threshold) rather than calling a live NLI cross-encoder.
+  - Assume claims are delimited cleanly as individual sentences or explicit claim objects.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_citation_verifier.py -v
+  rubric:
+    - Flags fabricated chunk IDs not present in retrieved_chunks immediately.
+    - Computes both citation_recall (supported claims / total claims) and citation_precision (relevant citations / total citations).
+    - Triggers abstention recommendation whenever grounding passes fall below required threshold.
+starter_files:
+  - citation_verifier.py
+test_files:
+  - test_citation_verifier.py
+license: CC-BY-4.0

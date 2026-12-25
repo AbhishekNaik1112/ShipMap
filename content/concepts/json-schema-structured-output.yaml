@@ -1,0 +1,35 @@
+id: json-schema-structured-output
+title: JSON Schema & Pydantic Structured Output Validation
+license: CC-BY-4.0
+definition: >-
+  LLMs emit text tokens, so downstream software cannot safely trust model outputs
+  unless they are parsed and validated against an explicit JSON Schema or Pydantic
+  model. Bounded validation-and-repair loops pass structured field errors back to the
+  model up to a retry cap before failing deterministically.
+tags:
+  - structured-outputs
+  - pydantic
+  - genai
+sources:
+  - source_id: pydantic-docs
+    section: "Models & ValidationError Diagnostics"
+    url: https://docs.pydantic.dev/latest/concepts/models/
+  - source_id: repo-instructor
+    section: "instructor/retry.py — Re-asking with Validation Errors"
+    url: https://github.com/567-labs/instructor
+quiz:
+  - id: struct-markdown-fences
+    question: Why do raw json.loads calls frequently fail on LLM responses even when prompted to return JSON only?
+    expected_answer: Models often wrap JSON payloads in Markdown ```json fences or prepend brief conversational text unless parsed or stripped carefully before validation.
+    explanation: Combining constrained decoding (when supported) with fence stripping and strict schema validation prevents brittle parser crashes.
+    common_misconception: Assuming a system prompt saying "Output raw JSON only" guarantees RFC 8259 valid JSON on every completion.
+  - id: struct-targeted-retry-feedback
+    question: Why should a structured-output repair retry include the exact Pydantic ValidationError paths and messages?
+    expected_answer: Giving the model the specific failing field path and constraint message guides targeted repair instead of repeating the same invalid generation.
+    explanation: Libraries like Instructor inject formatted ValidationError details into the retry prompt so the model fixes type mismatches or missing keys in one step.
+    common_misconception: Retrying the exact same prompt unchanged on failure, which wastes tokens and often reproduces the identical error.
+  - id: struct-extra-forbid
+    question: What risk does Pydantic's default extra='ignore' setting introduce in strict extraction or tool-argument schemas?
+    expected_answer: Silent dropping of unexpected keys hides prompt drift or hallucinated tool parameters instead of surfacing a validation error.
+    explanation: Setting extra='forbid' enforces closed schemas where unrecognized fields fail validation immediately during testing and runtime.
+    common_misconception: Leaving extra fields ignored on tool-call schemas, masking misnamed parameters such as timeout_sec vs timeout_ms.

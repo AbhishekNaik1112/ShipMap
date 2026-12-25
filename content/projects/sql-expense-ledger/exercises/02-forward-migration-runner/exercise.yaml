@@ -1,0 +1,28 @@
+id: sql-expense-ledger/02-forward-migration-runner
+slug: 02-forward-migration-runner
+title: Forward-Only SQLite Migration Runner
+order: 2
+estimated_minutes: 90
+runtime_tier: wasm
+concepts:
+  - forward-only-migrations
+  - sql-transactions-acid
+  - relational-normalization
+try_first:
+  - Determine how to sort numbered migration filenames ('001_init.sql', '002_indexes.sql') deterministically and validate prefix uniqueness.
+  - Think through why a checksum mismatch on an already-applied migration must raise immediately before applying newer scripts.
+scope_guardrails:
+  - Implement forward-only SQL migrations; do not implement automated down/rollback scripts.
+  - Assume single-statement or semicolon-delimited SQL files executed cleanly within a transaction.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_migrations.py -v
+  rubric:
+    - Applies pending migrations in ascending numeric order and records version + SHA-256 checksum in schema_migrations.
+    - Re-running apply_migrations is idempotent and skips already-applied versions.
+    - Editing a previously applied migration file triggers MigrationChecksumError without mutating the database.
+starter_files:
+  - migration_runner.py
+test_files:
+  - test_migrations.py
+license: CC-BY-4.0

@@ -1,0 +1,28 @@
+id: mcp-spec-to-pr-pipeline/03-test-gated-diff-auditor
+slug: 03-test-gated-diff-auditor
+title: Unified Diff Policy & Assertion-Tamper Auditor
+order: 3
+estimated_minutes: 90
+runtime_tier: local_cli
+concepts:
+  - test-gated-diff-verification
+  - spec-driven-context-engineering
+  - deterministic-eval-sandboxing
+try_first:
+  - Distinguish diff header lines ('--- a/...', '+++ b/...') and context lines (' ') from actual removed ('-') and added ('+') lines inside hunks.
+  - "Check how a patch could weaken a test suite: editing protected test directories, deleting assert statements, or adding @pytest.mark.skip."
+scope_guardrails:
+  - Audit unified diffs textually by hunk headers and +/- lines; do not invoke git apply or subprocess pytest inside the parser itself.
+  - Enforce explicit allow_test_edits flag defaulting to False.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_diff_auditor.py -v
+  rubric:
+    - Accurately extracts modified file paths and added/removed lines per file from standard unified diffs.
+    - Blocks patches modifying protected test paths when allow_test_edits=False.
+    - Flags added skip markers or deleted assert lines even when test edits are permitted unless explicitly waived.
+starter_files:
+  - diff_auditor.py
+test_files:
+  - test_diff_auditor.py
+license: CC-BY-4.0

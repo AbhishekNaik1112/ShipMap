@@ -1,0 +1,34 @@
+id: inter-annotator-cohens-kappa
+title: Inter-Annotator Agreement & Cohen's Kappa Calibration
+license: CC-BY-4.0
+definition: >-
+  Raw percent agreement overstates judge quality when class labels are imbalanced
+  because random guessing scores high on the majority class. Cohen's kappa adjusts
+  observed agreement P_o for chance agreement P_e via (P_o - P_e) / (1 - P_e),
+  providing a rigorous calibration gate between an automated judge and human experts.
+tags:
+  - evaluation
+  - statistics
+  - calibration
+sources:
+  - source_id: landis-koch-1977
+    section: "Section 2: Kappa Statistic & Agreement Benchmarks"
+    url: https://www.jstor.org/stable/2529310
+  - source_id: designing-ml-systems
+    section: "Chapter 4: Training Data — Label Agreement & Noise"
+quiz:
+  - id: kappa-vs-raw-accuracy
+    question: Why can an automated judge achieve 90% raw agreement with human annotators yet still have a near-zero Cohen's kappa?
+    expected_answer: If 90% of human labels are "pass" and the judge trivially predicts "pass" for every example, expected chance agreement P_e is also 0.90, yielding kappa = 0.
+    explanation: Kappa penalizes trivial majority-class predictions by subtracting expected agreement under label marginals.
+    common_misconception: Shipping an LLM judge to CI purely because raw accuracy against human labels exceeds 85%.
+  - id: kappa-perfect-division-edge
+    question: What edge case occurs in (P_o - P_e) / (1 - P_e) when both annotators assign the identical single label to every item in a slice?
+    expected_answer: Both P_o and P_e equal 1.0, making the denominator 1 - P_e equal zero; a calibrator must handle this indeterminate case explicitly rather than crashing with ZeroDivisionError.
+    explanation: When label variance is zero, kappa is undefined (often reported as 1.0 when P_o == 1.0 or flagged for insufficient class diversity).
+    common_misconception: Dividing by 1 - P_e blindly without checking for degenerate single-class test slices.
+  - id: kappa-calibration-split
+    question: Why must judge prompt tuning use a separate calibration dev split rather than optimizing directly on the final held-out golden human benchmark?
+    expected_answer: Iterating rubric wording against the golden test set overfits the judge to those specific examples and hides generalization failures on new inputs.
+    explanation: Splitting human labels into rubric-iteration and held-out validation slices preserves an unbiased estimate of judge alignment.
+    common_misconception: Tuning the judge prompt repeatedly against all available human labels and reporting that final kappa as out-of-sample reliability.

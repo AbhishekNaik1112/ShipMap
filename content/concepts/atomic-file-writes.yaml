@@ -1,0 +1,34 @@
+id: atomic-file-writes
+title: Atomic File Writes & Crash-Safe Local State
+license: CC-BY-4.0
+definition: >-
+  Overwriting a JSON or configuration file in place risks leaving a truncated,
+  unparseable file if the process crashes mid-write. Atomic writes avoid partial
+  corruption by writing to a temporary file in the same directory, flushing to
+  storage, and atomically replacing the target path via os.replace.
+tags:
+  - persistence
+  - reliability
+  - foundation
+sources:
+  - source_id: ddia-kleppmann
+    section: "Chapter 3: Storage and Retrieval — Write-Ahead Logs & Crash Safety"
+  - source_id: python-stdlib-docs
+    section: "os.replace — Atomic Cross-Platform File Replacement"
+    url: https://docs.python.org/3/library/os.html#os.replace
+quiz:
+  - id: atomic-same-directory-temp
+    question: Why must the temporary file for an atomic write be created in the same directory (filesystem) as the destination file?
+    expected_answer: Atomic rename or replace only succeeds within the same filesystem mount; cross-filesystem moves fall back to non-atomic copy-and-delete.
+    explanation: When source and target reside on the same filesystem, os.replace performs a single directory-entry metadata swap rather than copying bytes across mounts.
+    common_misconception: Writing temporary files into /tmp and calling os.replace to a workspace directory fails with EXDEV on systems where /tmp is a separate mount.
+  - id: atomic-flush-fsync
+    question: What happens if you call os.replace without flushing and closing the temporary file handle first?
+    expected_answer: Buffered bytes in userspace memory may not yet exist on disk, causing the target path to point to an empty or incomplete file or fail on Windows file locks.
+    explanation: Flushing userspace buffers and calling os.fsync before closing ensures the temporary file's full payload is durable prior to swapping the directory entry.
+    common_misconception: Assuming Python's file.write() immediately persists bytes to disk before the context manager exits and flushes buffers.
+  - id: atomic-schema-versioning
+    question: Why should local state files include an explicit schema_version field alongside atomic writes?
+    expected_answer: A schema_version field allows future CLI releases to detect older state formats and migrate or reject them cleanly instead of failing with opaque KeyErrors.
+    explanation: Crash safety protects byte-level integrity, while explicit versioning protects forward compatibility as task records evolve over time.
+    common_misconception: Relying on implicit dictionary keys to infer file format version breaks silently when optional fields are added later.

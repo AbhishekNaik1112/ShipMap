@@ -1,0 +1,25 @@
+id: 01-core-sde
+number: "01"
+title: Core SDE / SWE
+tagline: Clean domain architecture, applied data structures, concurrency control, and fault-tolerant service design.
+status: metadata_only
+core_focus:
+  - Clean architecture & domain modeling
+  - Applied data structures in production systems
+  - Concurrency, locking, and bounded queues
+  - Rate limiting and distributed coordination
+primary_stack:
+  - Python / TypeScript / Go
+  - PostgreSQL
+  - Redis
+builds_on_tracks:
+  - 00-foundation
+projects: []
+planned_projects:
+  - title: Token-Bucket Rate Limiter & Circuit Breaker Library
+    summary: Build a deterministic in-memory and Redis-backed rate limiter with sliding-window counters and adaptive failure isolation.
+    runtime_tier: wasm
+  - title: Event-Driven Job Scheduler with Dead-Letter Queues
+    summary: Implement a lease-based background job dispatcher handling idempotent retries, visibility timeouts, and exponential backoff.
+    runtime_tier: cloud_sandbox
+license: CC-BY-4.0

@@ -1,0 +1,28 @@
+id: deterministic-coding-eval/02-isolated-subprocess-grader
+slug: 02-isolated-subprocess-grader
+title: Isolated Subprocess Grader & Failure Taxonomy
+order: 2
+estimated_minutes: 90
+runtime_tier: local_cli
+concepts:
+  - deterministic-eval-sandboxing
+  - cli-argument-parsing
+  - atomic-file-writes
+try_first:
+  - Trace what happens if candidate code prints to stdout, loops forever, or tries to read os.environ['SECRET_API_KEY'].
+  - Distinguish AssertionError (status='failed') from SyntaxError/ImportError/NameError (status='error') and TimeoutExpired (status='timed_out').
+scope_guardrails:
+  - Isolate via tempfile.TemporaryDirectory + subprocess.run with scrubbed env; do not require Docker inside unit tests.
+  - Execute candidate_code + test_code inside a fresh Python -I (isolated mode) subprocess.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_subprocess_grader.py -v
+  rubric:
+    - Passing solutions return status='passed' with elapsed_ms recorded.
+    - Infinite loops terminate within timeout_seconds and return status='timed_out'.
+    - Host environment secrets are absent inside the child subprocess environment.
+starter_files:
+  - subprocess_grader.py
+test_files:
+  - test_subprocess_grader.py
+license: CC-BY-4.0

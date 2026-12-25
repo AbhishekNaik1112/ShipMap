@@ -1,0 +1,34 @@
+id: test-gated-diff-verification
+title: Test-Gated Diff Auditing & Assertion Tamper Checks
+license: CC-BY-4.0
+definition: >-
+  Passing tests after an AI-generated edit is meaningless if the patch deleted
+  assertions, skipped test cases, or bypassed failing checks. Test-gated diff
+  auditing parses unified diffs to flag unauthorized edits to test/spec files alongside
+  automated test-suite execution before opening a pull request.
+tags:
+  - ai-coding
+  - testing
+  - code-review
+sources:
+  - source_id: pytest-docs
+    section: "Exit Codes & Strict Test Collection"
+    url: https://docs.pytest.org/en/stable/reference/exit-codes.html
+  - source_id: cosmic-python
+    section: "Chapter 5: TDD in High Gear and Low Gear"
+quiz:
+  - id: diff-test-tampering
+    question: Why must a Spec-to-PR gate inspect which files a candidate patch modifies before trusting a green test run?
+    expected_answer: A patch can achieve passing tests by weakening assertions, adding @pytest.mark.skip, or deleting failing test cases inside tests/ instead of fixing source code.
+    explanation: Enforcing path-level ownership rules (or rejecting assertion removals without explicit test-change authorization) catches reward hacking before review.
+    common_misconception: Treating pytest exit code 0 alone as proof an AI coding patch preserved all behavioral requirements.
+  - id: diff-pytest-exit-5
+    question: What does pytest exit code 5 signify, and why should a CI gate treat it as a failure?
+    expected_answer: Exit code 5 means zero tests were collected; accepting it as non-failing allows broken test paths or deleted test files to pass silently.
+    explanation: Explicitly requiring exit code 0 (and non-zero executed test count) guarantees tests actually ran and passed.
+    common_misconception: Checking only for test failure markers while overlooking empty test collection.
+  - id: diff-hunk-parsing
+    question: What information does a unified diff header (--- / +++ and @@ -a,b +c,d @@) provide to an automated diff auditor?
+    expected_answer: It identifies exact modified file paths, added/deleted line counts, and changed hunks so policy checks can inspect touched files and assertion lines without running full AST builds on the whole repo.
+    explanation: Parsing unified diff paths and +/- lines allows fast deterministic policy enforcement on patches before invoking heavier test runners.
+    common_misconception: Scanning raw patch text with naive substring checks that confuse diff context lines with actual + or - modifications.

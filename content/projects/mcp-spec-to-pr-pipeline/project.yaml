@@ -1,0 +1,29 @@
+id: mcp-spec-to-pr-pipeline
+track_id: 06-ai-first-coding
+title: Custom MCP Server & Test-Gated Spec-to-PR Pipeline
+difficulty: advanced
+estimated_hours: 10
+runtime_tier: local_cli
+stack:
+  - TypeScript
+  - Python 3.11+
+  - MCP JSON-RPC 2.0
+  - Git Unified Diff
+  - pytest
+builds_on:
+  - cli-http-task-runner
+  - structured-tool-agent
+first_pass: Implement a TypeScript MCP JSON-RPC tool router with path guards, add a deterministic spec-first context packer, and gate candidate patches with a Python unified-diff assertion-tamper auditor.
+final_capstone: Wire the MCP repo tools, context packer, and diff auditor into an automated Spec-to-PR check that bundles contracts first, serves repo context safely, and blocks PR creation if tests fail or test assertions are weakened.
+read_and_investigate:
+  - repo: modelcontextprotocol/python-sdk
+    url: https://github.com/modelcontextprotocol/python-sdk
+    target_paths:
+      - src/mcp/server/lowlevel/server.py
+      - src/mcp/types.py
+    focus_question: How does the MCP SDK separate protocol-level JSON-RPC errors from tool execution results flagged with isError = true?
+exercises:
+  - 01-mcp-repo-server
+  - 02-spec-context-packer
+  - 03-test-gated-diff-auditor
+license: CC-BY-4.0

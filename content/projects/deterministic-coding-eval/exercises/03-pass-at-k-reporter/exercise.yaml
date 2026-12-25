@@ -1,0 +1,28 @@
+id: deterministic-coding-eval/03-pass-at-k-reporter
+slug: 03-pass-at-k-reporter
+title: Unbiased pass@k Estimator & Eval Summary Report
+order: 3
+estimated_minutes: 90
+runtime_tier: local_cli
+concepts:
+  - pass-at-k-estimator
+  - deterministic-eval-sandboxing
+  - cli-argument-parsing
+try_first:
+  - "Check edge cases for estimate_pass_at_k(n, c, k): n - c < k must return 1.0, c == 0 must return 0.0, and large n (e.g. n=500) must not overflow float factorials."
+  - Design deterministic task-level aggregation when some tasks have fewer than k samples.
+scope_guardrails:
+  - Compute exact unbiased pass@k via ratio products or math.comb; use deterministic seeded bootstrap only if requested for confidence intervals.
+  - Output a concise Markdown summary table plus structured JSON metrics dict.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_pass_at_k.py -v
+  rubric:
+    - Matches Chen et al. (2021) unbiased estimator exactly across edge cases (c=0, n-c<k, n>=200).
+    - Raises ValueError if n < k or c > n or negative counts are supplied.
+    - Generates reproducible JSON and Markdown pass@k summary tables across k values.
+starter_files:
+  - pass_at_k.py
+test_files:
+  - test_pass_at_k.py
+license: CC-BY-4.0

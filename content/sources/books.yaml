@@ -1,0 +1,323 @@
+license: CC-BY-4.0
+sources:
+  - id: ddia-kleppmann
+    type: book
+    title: Designing Data-Intensive Applications
+    authors:
+      - Martin Kleppmann
+    year: 2017
+    isbn: "978-1449373320"
+    publisher: O'Reilly Media
+    url: https://dataintensive.net/
+
+  - id: ai-engineering-huyen
+    type: book
+    title: "AI Engineering: Building Applications with Foundation Models"
+    authors:
+      - Chip Huyen
+    year: 2025
+    isbn: "978-1098166304"
+    publisher: O'Reilly Media
+    url: https://www.oreilly.com/library/view/ai-engineering/9781098166298/
+
+  - id: cosmic-python
+    type: book
+    title: Architecture Patterns with Python
+    authors:
+      - Harry Percival
+      - Bob Gregory
+    year: 2020
+    isbn: "978-1492052203"
+    publisher: O'Reilly Media
+    url: https://www.cosmicpython.com/
+
+  - id: designing-ml-systems
+    type: book
+    title: Designing Machine Learning Systems
+    authors:
+      - Chip Huyen
+    year: 2022
+    isbn: "978-1098107963"
+    publisher: O'Reilly Media
+    url: https://www.oreilly.com/library/view/designing-machine-learning/9781098107956/
+
+  - id: sql-antipatterns
+    type: book
+    title: "SQL Antipatterns: Avoiding the Pitfalls of Database Programming"
+    authors:
+      - Bill Karwin
+    year: 2010
+    isbn: "978-1934356555"
+    publisher: Pragmatic Bookshelf
+    url: https://pragprog.com/titles/bksqla/sql-antipatterns/
+
+  - id: release-it-nygard
+    type: book
+    title: "Release It!: Design and Deploy Production-Ready Software (2nd Edition)"
+    authors:
+      - Michael T. Nygard
+    year: 2018
+    isbn: "978-1680502398"
+    publisher: Pragmatic Bookshelf
+    url: https://pragprog.com/titles/mnee2/release-it-second-edition/
+
+  - id: fluent-python
+    type: book
+    title: "Fluent Python (2nd Edition)"
+    authors:
+      - Luciano Ramalho
+    year: 2022
+    isbn: "978-1492056355"
+    publisher: O'Reilly Media
+    url: https://www.fluentpython.com/
+
+  - id: database-internals
+    type: book
+    title: Database Internals
+    authors:
+      - Alex Petrov
+    year: 2019
+    isbn: "978-1492040347"
+    publisher: O'Reilly Media
+    url: https://www.databass.dev/
+
+  - id: rfc-9110-http
+    type: rfc
+    title: "RFC 9110: HTTP Semantics"
+    authors:
+      - Roy T. Fielding
+      - Mark Nottingham
+      - Julian Reschke
+    year: 2022
+    url: https://www.rfc-editor.org/rfc/rfc9110
+
+  - id: rfc-8259-json
+    type: rfc
+    title: "RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format"
+    authors:
+      - Tim Bray
+    year: 2017
+    url: https://www.rfc-editor.org/rfc/rfc8259
+
+  - id: rfc-9562-uuid
+    type: rfc
+    title: "RFC 9562: Universally Unique IDentifiers (UUIDs)"
+    authors:
+      - Kyzer Davis
+      - Brad Peabody
+      - Paul Leach
+    year: 2024
+    url: https://www.rfc-editor.org/rfc/rfc9562
+
+  - id: sqlite-docs
+    type: official_doc
+    title: SQLite Official Documentation
+    authors:
+      - SQLite Consortium
+    year: 2025
+    url: https://www.sqlite.org/docs.html
+
+  - id: python-stdlib-docs
+    type: official_doc
+    title: Python 3 Standard Library Documentation
+    authors:
+      - Python Software Foundation
+    year: 2025
+    url: https://docs.python.org/3/library/index.html
+
+  - id: postgresql-docs
+    type: official_doc
+    title: PostgreSQL 16 Official Documentation
+    authors:
+      - PostgreSQL Global Development Group
+    year: 2024
+    url: https://www.postgresql.org/docs/16/index.html
+
+  - id: json-schema-2020
+    type: official_doc
+    title: "JSON Schema Specification (Draft 2020-12)"
+    authors:
+      - Austin Wright
+      - Henry Andrews
+      - Ben Hutton
+    year: 2022
+    url: https://json-schema.org/draft/2020-12/json-schema-core
+
+  - id: mcp-spec
+    type: official_doc
+    title: Model Context Protocol Specification
+    authors:
+      - Model Context Protocol Contributors
+    year: 2025
+    url: https://modelcontextprotocol.io/introduction
+
+  - id: pydantic-docs
+    type: official_doc
+    title: Pydantic v2 Official Documentation
+    authors:
+      - Pydantic Services Inc.
+    year: 2025
+    url: https://docs.pydantic.dev/latest/
+
+  - id: pytest-docs
+    type: official_doc
+    title: pytest Official Documentation
+    authors:
+      - Holger Krekel
+      - pytest-dev Team
+    year: 2025
+    url: https://docs.pytest.org/en/stable/
+
+  - id: cormack-rrf-2009
+    type: paper
+    title: Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods
+    authors:
+      - Gordon V. Cormack
+      - Charles L. A. Clarke
+      - Stefan Buettcher
+    year: 2009
+    url: https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf
+
+  - id: robertson-bm25-2009
+    type: paper
+    title: "The Probabilistic Relevance Framework: BM25 and Beyond"
+    authors:
+      - Stephen Robertson
+      - Hugo Zaragoza
+    year: 2009
+    url: https://www.staff.city.ac.uk/~sbrp622/papers/foundations_bm25_review.pdf
+
+  - id: lewis-rag-2020
+    type: paper
+    title: Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks
+    authors:
+      - Patrick Lewis
+      - Ethan Perez
+      - Aleksandra Piktus
+      - Fabio Petroni
+      - Vladimir Karpukhin
+    year: 2020
+    url: https://arxiv.org/abs/2005.11401
+
+  - id: gao-alce-2023
+    type: paper
+    title: Enabling Large Language Models to Generate Text with Citations
+    authors:
+      - Tianyu Gao
+      - Howard Yen
+      - Jiatong Yu
+      - Danqi Chen
+    year: 2023
+    url: https://arxiv.org/abs/2305.14627
+
+  - id: yao-react-2023
+    type: paper
+    title: "ReAct: Synergizing Reasoning and Acting in Language Models"
+    authors:
+      - Shunyu Yao
+      - Jeffrey Zhao
+      - Dian Yu
+      - Nan Du
+      - Karthik Narasimhan
+    year: 2023
+    url: https://arxiv.org/abs/2210.03629
+
+  - id: chen-codex-2021
+    type: paper
+    title: Evaluating Large Language Models Trained on Code
+    authors:
+      - Mark Chen
+      - Jerry Tworek
+      - Heewoo Jun
+      - Qiming Yuan
+      - Wojciech Zaremba
+    year: 2021
+    url: https://arxiv.org/abs/2107.03374
+
+  - id: zheng-llm-judge-2023
+    type: paper
+    title: Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena
+    authors:
+      - Lianmin Zheng
+      - Wei-Lin Chiang
+      - Ying Sheng
+      - Siyuan Zhuang
+      - Ion Stoica
+    year: 2023
+    url: https://arxiv.org/abs/2306.05685
+
+  - id: landis-koch-1977
+    type: paper
+    title: The Measurement of Observer Agreement for Categorical Data
+    authors:
+      - J. Richard Landis
+      - Gary G. Koch
+    year: 1977
+    url: https://www.jstor.org/stable/2529310
+
+  - id: repo-httpx
+    type: codebase
+    title: encode/httpx
+    authors:
+      - Tom Christie
+      - Encode OSS Contributors
+    year: 2025
+    url: https://github.com/encode/httpx
+
+  - id: repo-sqlite-utils
+    type: codebase
+    title: simonw/sqlite-utils
+    authors:
+      - Simon Willison
+    year: 2025
+    url: https://github.com/simonw/sqlite-utils
+
+  - id: repo-pydantic
+    type: codebase
+    title: pydantic/pydantic
+    authors:
+      - Samuel Colvin
+      - Pydantic Contributors
+    year: 2025
+    url: https://github.com/pydantic/pydantic
+
+  - id: repo-instructor
+    type: codebase
+    title: 567-labs/instructor
+    authors:
+      - Jason Liu
+      - Instructor Contributors
+    year: 2025
+    url: https://github.com/567-labs/instructor
+
+  - id: repo-mcp-python-sdk
+    type: codebase
+    title: modelcontextprotocol/python-sdk
+    authors:
+      - Model Context Protocol Contributors
+    year: 2025
+    url: https://github.com/modelcontextprotocol/python-sdk
+
+  - id: repo-inspect-ai
+    type: codebase
+    title: UKGovernmentBEIS/inspect_ai
+    authors:
+      - UK AI Security Institute
+    year: 2025
+    url: https://github.com/UKGovernmentBEIS/inspect_ai
+
+  - id: repo-human-eval
+    type: codebase
+    title: openai/human-eval
+    authors:
+      - OpenAI
+    year: 2021
+    url: https://github.com/openai/human-eval
+
+  - id: repo-pgvector-python
+    type: codebase
+    title: pgvector/pgvector-python
+    authors:
+      - Andrew Kane
+    year: 2025
+    url: https://github.com/pgvector/pgvector-python

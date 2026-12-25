@@ -1,0 +1,33 @@
+id: circuit-breaker-state
+title: Three-State Circuit Breaker Pattern
+license: CC-BY-4.0
+definition: >-
+  A circuit breaker stops a client from repeatedly waiting on timeouts against an
+  unhealthy dependency by tracking recent failures and failing fast. It transitions
+  between Closed (normal traffic), Open (immediate short-circuit failure), and
+  Half-Open (limited probe requests to verify upstream recovery).
+tags:
+  - resilience
+  - state-machine
+  - reliability
+sources:
+  - source_id: release-it-nygard
+    section: "Chapter 5: Stability Patterns — Circuit Breaker"
+  - source_id: ddia-kleppmann
+    section: "Chapter 8: The Trouble with Distributed Systems — Timeouts & Unbounded Delays"
+quiz:
+  - id: cb-half-open-purpose
+    question: Why does a circuit breaker transition from Open to Half-Open instead of jumping straight back to Closed?
+    expected_answer: Half-Open admits a small bounded number of probe requests to confirm the dependency has recovered before exposing it to full traffic again.
+    explanation: If a struggling service receives 100% traffic immediately upon cooldown expiry, it can crash again before warming caches or connection pools.
+    common_misconception: Treating a circuit breaker as a two-state boolean switch (up/down) removes the recovery probe safeguard and causes oscillation.
+  - id: cb-clock-injection
+    question: How should time-based cooldown transitions be structured so circuit breaker unit tests run instantaneously and deterministically?
+    expected_answer: Inject a monotonic clock callable (defaulting to time.monotonic) into the breaker so tests advance virtual time without calling time.sleep.
+    explanation: Using wall-clock time.time() or real sleeps makes tests slow, flaky under CI CPU load, and vulnerable to NTP clock adjustments.
+    common_misconception: Using time.time() and real 5-second sleeps inside unit tests for circuit breaker recovery windows.
+  - id: cb-failure-classification
+    question: Should a 404 Not Found business response trip an infrastructure circuit breaker alongside 503 or connection timeouts?
+    expected_answer: No; 4xx client errors indicate request or missing-resource semantics rather than upstream outage, so tripping on them lets bad callers DoS healthy services.
+    explanation: Circuit breakers protect against infrastructure unavailability (timeouts, connection resets, 5xx errors), not normal application-level 4xx responses.
+    common_misconception: Counting any non-200 HTTP response as a circuit-breaker failure causes a burst of invalid client URLs to trip the breaker for all users.

@@ -1,0 +1,34 @@
+id: reciprocal-rank-fusion
+title: Reciprocal Rank Fusion (RRF) for Hybrid Search
+license: CC-BY-4.0
+definition: >-
+  Reciprocal Rank Fusion merges ranked lists from heterogeneous retrievers such as
+  BM25 and dense cosine search without calibrating incompatible raw score scales.
+  For each document, RRF sums 1 / (k + rank_i) across retrievers where k (typically
+  60) dampens the dominance of single-retriever top-1 outliers.
+tags:
+  - rag
+  - hybrid-search
+  - ranking
+sources:
+  - source_id: cormack-rrf-2009
+    section: "Section 2: Reciprocal Rank Fusion Formula (k = 60)"
+    url: https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf
+  - source_id: ai-engineering-huyen
+    section: "Chapter 6: RAG and Agents — Combining Retrievers"
+quiz:
+  - id: rrf-rank-not-score
+    question: Why does RRF depend only on a document's 1-based rank in each retriever rather than raw BM25 or cosine scores?
+    expected_answer: BM25 scores are unbounded positive floats while cosine scores lie in [-1, 1], so summing ranks avoids brittle min-max score normalization across queries.
+    explanation: Using rank positions makes fusion robust even when one retriever's score distribution shifts sharply between queries or corpora.
+    common_misconception: Adding raw BM25 scores directly to cosine similarities without normalization, causing BM25 magnitudes to drown out vectors.
+  - id: rrf-constant-k
+    question: What happens when the smoothing constant k in 1 / (k + rank) is set to 0 versus 60?
+    expected_answer: With k = 0, rank 1 gets 1.0 and rank 2 gets 0.5, heavily favoring single-list rank-1 outliers over consensus hits appearing at ranks 3 and 4 in both lists.
+    explanation: Cormack et al. empirically showed k = 60 balances top-rank preference with multi-retriever consensus across diverse benchmarks.
+    common_misconception: Treating k = 60 as an arbitrary magic number that should be lowered to 1 so top-1 hits always win.
+  - id: rrf-tie-breaking
+    question: How should a deterministic RRF implementation break exact RRF score ties between two chunks?
+    expected_answer: Break ties consistently using a secondary deterministic key such as lexicographical chunk_id ordering so tests and evals remain reproducible.
+    explanation: Non-deterministic hash-map iteration order causes flaky retrieval evals when two candidates share identical ranks across lists.
+    common_misconception: Relying on Python set iteration or unstable sort ordering when fused scores match.

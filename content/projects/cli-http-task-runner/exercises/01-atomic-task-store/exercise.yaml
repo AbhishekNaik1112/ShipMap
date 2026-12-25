@@ -1,0 +1,28 @@
+id: cli-http-task-runner/01-atomic-task-store
+slug: 01-atomic-task-store
+title: Atomic JSON Task Store & CLI State Machine
+order: 1
+estimated_minutes: 90
+runtime_tier: wasm
+concepts:
+  - atomic-file-writes
+  - cli-argument-parsing
+  - http-idempotency
+try_first:
+  - Trace what happens if a crash occurs after opening the target JSON file in "w" mode versus writing to a sibling temp file and calling os.replace.
+  - Decide which state transitions should be rejected (for example, moving a completed "done" task back to "pending").
+scope_guardrails:
+  - Do not introduce a SQLite database or multi-process file locking daemon in this exercise.
+  - Keep CLI subcommands limited to add, list, and transition with JSON output on stdout.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_task_store.py -v
+  rubric:
+    - Atomic save writes via a temporary file in the target directory and leaves zero leftover temp files on success or failure.
+    - Invalid state transitions raise ValueError without mutating the persisted store file.
+    - CLI returns exit code 0 on valid commands and non-zero exit codes on invalid transitions or missing task IDs.
+starter_files:
+  - task_store.py
+test_files:
+  - test_task_store.py
+license: CC-BY-4.0

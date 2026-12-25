@@ -1,0 +1,28 @@
+id: mcp-spec-to-pr-pipeline/01-mcp-repo-server
+slug: 01-mcp-repo-server
+title: MCP JSON-RPC Repo Tool Router (TypeScript)
+order: 1
+estimated_minutes: 90
+runtime_tier: local_cli
+concepts:
+  - mcp-json-rpc-protocol
+  - tool-validation-guardrails
+  - json-schema-structured-output
+try_first:
+  - "Distinguish JSON-RPC method-not-found (-32601) from domain failures inside tools/call (returned as result with isError: true)."
+  - Verify path normalization prevents reading files outside workspaceRoot even via symlinked or nested relative segments.
+scope_guardrails:
+  - Implement pure JSON-RPC request handling over an in-memory message handler rather than managing stdio pipe framing.
+  - "Expose two read-only tools only: read_spec and search_symbol."
+verification_spec:
+  mode: contract_tests
+  command: node --test tests/mcp_server.test.ts
+  rubric:
+    - initialize and tools/list return MCP-compliant protocolVersion and JSON Schema inputSchema definitions.
+    - "tools/call returns isError: true content blocks on missing files or path traversal attempts instead of crashing JSON-RPC."
+    - Unknown JSON-RPC methods return standard error code -32601.
+starter_files:
+  - mcp_server.ts
+test_files:
+  - mcp_server.test.ts
+license: CC-BY-4.0

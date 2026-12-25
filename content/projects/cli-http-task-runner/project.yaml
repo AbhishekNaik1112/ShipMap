@@ -1,0 +1,26 @@
+id: cli-http-task-runner
+track_id: 00-foundation
+title: CLI Task Runner & Resilient HTTP Client
+difficulty: foundation
+estimated_hours: 6
+runtime_tier: wasm
+stack:
+  - Python 3.11+
+  - JSON
+  - HTTP
+  - pytest
+builds_on: []
+first_pass: Build an atomic JSON task store with CLI status transitions, add bounded exponential-backoff HTTP retries, and finish with a 3-state circuit breaker protecting the runner.
+final_capstone: Combine the atomic store, resilient HTTP client, and circuit breaker into a single dispatch command that executes pending webhook tasks, records attempt metadata, and halts gracefully when an upstream trips open.
+read_and_investigate:
+  - repo: encode/httpx
+    url: https://github.com/encode/httpx
+    target_paths:
+      - httpx/_transports/default.py
+      - httpx/_exceptions.py
+    focus_question: How does httpx separate transport-level network exceptions from HTTP protocol status errors, and where are per-phase timeouts enforced?
+exercises:
+  - 01-atomic-task-store
+  - 02-resilient-http-client
+  - 03-circuit-breaker-runner
+license: CC-BY-4.0

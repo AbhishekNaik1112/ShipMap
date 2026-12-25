@@ -1,0 +1,28 @@
+id: cli-http-task-runner/02-resilient-http-client
+slug: 02-resilient-http-client
+title: Resilient HTTP Client with Full Jitter & Idempotency
+order: 2
+estimated_minutes: 90
+runtime_tier: wasm
+concepts:
+  - http-idempotency
+  - exponential-backoff-jitter
+  - cli-argument-parsing
+try_first:
+  - Separate non-retryable 4xx statuses (400, 404, 422) from transient statuses (429, 502, 503, 504) before writing the retry loop.
+  - Decide how an injected random generator and sleep callable let you verify exact full-jitter bounds without real wall-clock delays.
+scope_guardrails:
+  - Do not implement HTTP/2 multiplexing or connection-pool eviction; keep the transport abstracted as a single request callable.
+  - Support numeric Retry-After delta-seconds only; omit RFC HTTP-date string parsing in this first pass.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_http_client.py -v
+  rubric:
+    - Non-idempotent POST without Idempotency-Key never retries on transient failure.
+    - Retries obey Retry-After floor and never exceed max_delay or total retry budget.
+    - Permanent 4xx errors fail immediately without extra attempts.
+starter_files:
+  - resilient_client.py
+test_files:
+  - test_http_client.py
+license: CC-BY-4.0
