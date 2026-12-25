@@ -1,0 +1,97 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "color": {
+    "bg": {
+      "canvas": {
+        "$type": "color",
+        "$value": "{color.slate.950}",
+        "$description": "Primary dark page canvas"
+      },
+      "surface": {
+        "$type": "color",
+        "$value": "{color.slate.900}",
+        "$description": "Elevated dark card and panel surface"
+      },
+      "subtle": {
+        "$type": "color",
+        "$value": "{color.slate.850}",
+        "$description": "Subtle inset block and table header surface"
+      }
+    },
+    "border": {
+      "hairline": {
+        "$type": "color",
+        "$value": "{color.slate.750}",
+        "$description": "1px hairline divider"
+      },
+      "strong": {
+        "$type": "color",
+        "$value": "{color.slate.650}",
+        "$description": "Interactive control border"
+      }
+    },
+    "text": {
+      "primary": {
+        "$type": "color",
+        "$value": "{color.slate.100}",
+        "$description": "Primary body and heading ink"
+      },
+      "secondary": {
+        "$type": "color",
+        "$value": "{color.slate.350}",
+        "$description": "Secondary metadata and captions"
+      },
+      "muted": {
+        "$type": "color",
+        "$value": "{color.slate.450}",
+        "$description": "Muted labels and table headers"
+      }
+    },
+    "accent": {
+      "primary": {
+        "$type": "color",
+        "$value": "{color.teal.dark}",
+        "$description": "Single cyan/teal interactive accent"
+      },
+      "hover": {
+        "$type": "color",
+        "$value": "{color.teal.darkHover}",
+        "$description": "Hover state for primary accent"
+      },
+      "ink": {
+        "$type": "color",
+        "$value": "{color.teal.darkInk}",
+        "$description": "Text on accent.primary background"
+      },
+      "subtle": {
+        "$type": "color",
+        "$value": "{color.teal.darkTint}",
+        "$description": "Subtle active row or chip fill"
+      }
+    },
+    "status": {
+      "pass": {
+        "$type": "color",
+        "$value": "{color.status.passDark}",
+        "$description": "Verification passed / active status"
+      },
+      "warn": {
+        "$type": "color",
+        "$value": "{color.status.warnDark}",
+        "$description": "Planned / warning status"
+      },
+      "fail": {
+        "$type": "color",
+        "$value": "{color.status.failDark}",
+        "$description": "Error / failed status"
+      }
+    },
+    "focus": {
+      "ring": {
+        "$type": "color",
+        "$value": "{color.teal.dark}",
+        "$description": "Keyboard focus outline ring"
+      }
+    }
+  }
+}

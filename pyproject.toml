@@ -1,0 +1,25 @@
+[project]
+name = "shipmap"
+version = "0.1.0"
+description = "Open-source, project-driven engineering roadmap platform for applied software and AI engineering"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+  "pydantic>=2.0,<3.0",
+  "pyyaml>=6.0,<7.0",
+]
+
+[project.optional-dependencies]
+test = [
+  "pytest>=8.0",
+]
+# Browser E2E checks (scripts/verify_browser.py, tests/test_browser.py) use
+# global Python with playwright>=1.50 (not installed in uv's offline cache).
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

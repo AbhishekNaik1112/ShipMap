@@ -1,0 +1,24 @@
+{
+  "name": "shipmap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ShipMap — Applied Software & AI Engineering Roadmap Platform",
+  "license": "MIT",
+  "scripts": {
+    "build:tokens": "uv run --offline --with pyyaml python scripts/build_tokens.py",
+    "check:tokens": "uv run --offline --with pyyaml python scripts/build_tokens.py --check",
+    "check:contrast": "uv run --offline --with pyyaml python scripts/contrast_check.py",
+    "validate:content": "uv run --offline --with \"pydantic>=2\" --with pyyaml python scripts/validate_content.py",
+    "export:content": "uv run --offline --with pyyaml python scripts/export_content.py --verify",
+    "lint:slop": "npx --no-install impeccable detect --sarif apps/web/src/ > impeccable.sarif",
+    "typecheck:web": "npm --prefix apps/web run typecheck",
+    "lint:web": "npm --prefix apps/web run lint",
+    "build:web": "npm --prefix apps/web run build",
+    "test:python": "uv run --offline --with \"pydantic>=2\" --with pyyaml --with pytest pytest tests/test_content.py tests/test_exports.py tests/test_tokens.py",
+    "test:browser": "python scripts/verify_browser.py"
+  },
+  "devDependencies": {
+    "impeccable": "^4.13.21",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,29 @@
+# Dependencies & JS toolchains
+node_modules/
+.next/
+apps/web/next-env.d.ts
+*.tsbuildinfo
+
+# Build & export artifacts
+dist/
+apps/web/public/exports/*.zip
+
+# Quality & audit outputs
+impeccable.sarif
+
+# Python virtualenvs & caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS & local env
+.DS_Store
+Thumbs.db
+.env
+.env.local
+debug.log
+
+# Local planning TRD (must never be committed or pushed)
+engineering_roadmap_platform_trd.md
+uv.lock

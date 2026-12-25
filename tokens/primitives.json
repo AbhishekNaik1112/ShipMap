@@ -1,0 +1,199 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "font": {
+    "sans": {
+      "$type": "fontFamily",
+      "$value": "var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif",
+      "$description": "Primary UI and heading typeface (Geist Sans)"
+    },
+    "mono": {
+      "$type": "fontFamily",
+      "$value": "var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace",
+      "$description": "Code, paths, terminal, and tabular numeric tokens (JetBrains Mono)"
+    },
+    "serif": {
+      "$type": "fontFamily",
+      "$value": "var(--font-newsreader), Georgia, Cambria, serif",
+      "$description": "Long-form reading toggle in Pure Docs (Newsreader)"
+    }
+  },
+  "radius": {
+    "badge": {
+      "$type": "dimension",
+      "$value": "4px",
+      "$description": "Compact badges, status pills, and concept chips"
+    },
+    "control": {
+      "$type": "dimension",
+      "$value": "6px",
+      "$description": "Buttons, inputs, selects, and segmented tabs"
+    },
+    "panel": {
+      "$type": "dimension",
+      "$value": "8px",
+      "$description": "Cards, drawers, command palette, and panes"
+    }
+  },
+  "color": {
+    "slate": {
+      "950": {
+        "$type": "color",
+        "$value": "oklch(0.15 0.01 255)",
+        "$description": "Dark mode primary canvas"
+      },
+      "900": {
+        "$type": "color",
+        "$value": "oklch(0.19 0.012 255)",
+        "$description": "Dark mode elevated surface"
+      },
+      "850": {
+        "$type": "color",
+        "$value": "oklch(0.23 0.014 255)",
+        "$description": "Dark mode subtle inset surface"
+      },
+      "750": {
+        "$type": "color",
+        "$value": "oklch(0.29 0.015 255)",
+        "$description": "Dark mode hairline border"
+      },
+      "650": {
+        "$type": "color",
+        "$value": "oklch(0.39 0.016 255)",
+        "$description": "Dark mode strong border"
+      },
+      "450": {
+        "$type": "color",
+        "$value": "oklch(0.77 0.014 255)",
+        "$description": "Dark mode muted text (passes WCAG >= 4.5 & APCA >= 60)"
+      },
+      "350": {
+        "$type": "color",
+        "$value": "oklch(0.84 0.012 255)",
+        "$description": "Dark mode secondary text"
+      },
+      "100": {
+        "$type": "color",
+        "$value": "oklch(0.94 0.008 255)",
+        "$description": "Dark mode primary ink"
+      }
+    },
+    "paper": {
+      "0": {
+        "$type": "color",
+        "$value": "oklch(0.998 0 0)",
+        "$description": "Light mode crisp card surface"
+      },
+      "50": {
+        "$type": "color",
+        "$value": "oklch(0.985 0.004 95)",
+        "$description": "Light mode warm paper canvas"
+      },
+      "100": {
+        "$type": "color",
+        "$value": "oklch(0.955 0.006 95)",
+        "$description": "Light mode subtle inset surface"
+      },
+      "200": {
+        "$type": "color",
+        "$value": "oklch(0.89 0.008 95)",
+        "$description": "Light mode hairline border"
+      },
+      "300": {
+        "$type": "color",
+        "$value": "oklch(0.78 0.01 95)",
+        "$description": "Light mode strong border"
+      }
+    },
+    "ink": {
+      "950": {
+        "$type": "color",
+        "$value": "oklch(0.20 0.012 260)",
+        "$description": "Light mode primary ink"
+      },
+      "800": {
+        "$type": "color",
+        "$value": "oklch(0.35 0.014 260)",
+        "$description": "Light mode secondary text"
+      },
+      "700": {
+        "$type": "color",
+        "$value": "oklch(0.45 0.015 260)",
+        "$description": "Light mode muted text"
+      }
+    },
+    "teal": {
+      "light": {
+        "$type": "color",
+        "$value": "oklch(0.46 0.08 180)",
+        "$description": "Light mode primary teal accent (in-gamut, high contrast)"
+      },
+      "lightHover": {
+        "$type": "color",
+        "$value": "oklch(0.40 0.068 180)",
+        "$description": "Light mode teal hover"
+      },
+      "lightInk": {
+        "$type": "color",
+        "$value": "oklch(0.99 0.002 180)",
+        "$description": "Foreground ink placed on light mode teal primary"
+      },
+      "lightTint": {
+        "$type": "color",
+        "$value": "oklch(0.94 0.02 180)",
+        "$description": "Light mode subtle teal tint"
+      },
+      "dark": {
+        "$type": "color",
+        "$value": "oklch(0.78 0.115 178)",
+        "$description": "Dark mode primary cyan/teal accent"
+      },
+      "darkHover": {
+        "$type": "color",
+        "$value": "oklch(0.83 0.11 178)",
+        "$description": "Dark mode cyan/teal hover"
+      },
+      "darkInk": {
+        "$type": "color",
+        "$value": "oklch(0.16 0.015 180)",
+        "$description": "Foreground ink placed on dark mode teal primary"
+      },
+      "darkTint": {
+        "$type": "color",
+        "$value": "oklch(0.24 0.035 180)",
+        "$description": "Dark mode subtle teal tint"
+      }
+    },
+    "status": {
+      "passLight": {
+        "$type": "color",
+        "$value": "oklch(0.45 0.095 158)",
+        "$description": "Light mode pass status"
+      },
+      "passDark": {
+        "$type": "color",
+        "$value": "oklch(0.78 0.12 158)",
+        "$description": "Dark mode pass status"
+      },
+      "warnLight": {
+        "$type": "color",
+        "$value": "oklch(0.48 0.105 65)",
+        "$description": "Light mode warn status"
+      },
+      "warnDark": {
+        "$type": "color",
+        "$value": "oklch(0.80 0.12 75)",
+        "$description": "Dark mode warn status"
+      },
+      "failLight": {
+        "$type": "color",
+        "$value": "oklch(0.48 0.16 25)",
+        "$description": "Light mode fail status"
+      },
+      "failDark": {
+        "$type": "color",
+        "$value": "oklch(0.72 0.15 25)",
+        "$description": "Dark mode fail status"
+      }
+    }
+  }
+}

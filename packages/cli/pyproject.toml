@@ -1,0 +1,12 @@
+[project]
+name = "shipmap-cli"
+version = "0.1.0"
+description = "ShipMap Tier 3 local verification CLI (Phase 4 placeholder scaffold)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = []
+
+# Phase 4 planned entrypoints:
+# [project.scripts]
+# shipmap = "shipmap_cli.main:app"
