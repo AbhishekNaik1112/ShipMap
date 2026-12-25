@@ -1,0 +1,245 @@
+@layer theme, base, xyflow, components, utilities;
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css" layer(xyflow);
+@import "./tokens.css";
+
+@layer base {
+  :root {
+    --font-jetbrains-mono: "JetBrains Mono";
+    --font-newsreader: "Newsreader";
+  }
+
+  html {
+    background-color: var(--sm-color-bg-canvas);
+    color: var(--sm-color-text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--sm-color-bg-canvas);
+    color: var(--sm-color-text-primary);
+    overflow-x: clip;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--sm-color-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer xyflow {
+  .react-flow__node {
+    font-family: var(--font-sans);
+  }
+
+  .react-flow__controls {
+    background-color: var(--sm-color-bg-surface);
+    border: 1px solid var(--sm-color-border-hairline);
+    border-radius: 6px;
+    box-shadow: none;
+    overflow: hidden;
+  }
+
+  .react-flow__controls-button {
+    background-color: var(--sm-color-bg-surface);
+    border-bottom: 1px solid var(--sm-color-border-hairline);
+    color: var(--sm-color-text-primary);
+    fill: currentColor;
+  }
+
+  .react-flow__controls-button:hover {
+    background-color: var(--sm-color-bg-subtle);
+  }
+
+  .react-flow__attribution {
+    background-color: var(--sm-color-bg-surface);
+    color: var(--sm-color-text-muted);
+    font-size: 10px;
+    padding: 2px 6px;
+    border-top-left-radius: 4px;
+    border-top: 1px solid var(--sm-color-border-hairline);
+    border-left: 1px solid var(--sm-color-border-hairline);
+  }
+
+  .react-flow__attribution a {
+    color: var(--sm-color-text-secondary);
+  }
+}
+
+@layer components {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Pure Docs zero-JS serif reading toggle */
+  .docs-shell:has(#docs-serif-toggle:checked) .docs-prose {
+    font-family: var(--font-serif);
+    font-size: 1.0625rem;
+    line-height: 1.75;
+  }
+
+  .docs-shell:has(#docs-serif-toggle:checked) .docs-serif-label {
+    background-color: var(--sm-color-accent-subtle);
+    border-color: var(--sm-color-accent-primary);
+    color: var(--sm-color-accent-primary);
+  }
+
+  /* Markdown prose typography */
+  .docs-prose h1 {
+    font-size: 1.75rem;
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--sm-color-text-primary);
+    margin-bottom: 0.75rem;
+  }
+
+  .docs-prose h2 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--sm-color-text-primary);
+    margin-top: 2rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.375rem;
+    border-bottom: 1px solid var(--sm-color-border-hairline);
+  }
+
+  .docs-prose h3 {
+    font-size: 1.05rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--sm-color-text-primary);
+    margin-top: 1.25rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .docs-prose p {
+    color: var(--sm-color-text-secondary);
+    line-height: 1.65;
+    margin-bottom: 0.875rem;
+  }
+
+  .docs-prose ul,
+  .docs-prose ol {
+    color: var(--sm-color-text-secondary);
+    padding-left: 1.375rem;
+    margin-bottom: 1rem;
+  }
+
+  .docs-prose ul {
+    list-style-type: disc;
+  }
+
+  .docs-prose ol {
+    list-style-type: decimal;
+  }
+
+  .docs-prose li {
+    margin-bottom: 0.375rem;
+    line-height: 1.6;
+  }
+
+  .docs-prose code {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+    background-color: var(--sm-color-bg-subtle);
+    color: var(--sm-color-text-primary);
+    padding: 0.125rem 0.375rem;
+    border-radius: 4px;
+    border: 1px solid var(--sm-color-border-hairline);
+    overflow-wrap: anywhere;
+  }
+
+  .docs-prose pre {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    background-color: var(--sm-color-bg-subtle);
+    color: var(--sm-color-text-primary);
+    border: 1px solid var(--sm-color-border-hairline);
+    border-radius: 6px;
+    padding: 0.875rem 1rem;
+    overflow-x: auto;
+    margin-bottom: 1rem;
+  }
+
+  .docs-prose pre code {
+    background: transparent;
+    border: none;
+    padding: 0;
+    overflow-wrap: normal;
+  }
+
+  .docs-prose a {
+    color: var(--sm-color-accent-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    overflow-wrap: anywhere;
+  }
+
+  .docs-prose a:hover {
+    color: var(--sm-color-accent-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print,
+  header[data-site-header],
+  aside[data-docs-sidebar],
+  .docs-mobile-nav,
+  button {
+    display: none !important;
+  }
+
+  body,
+  .docs-shell,
+  .docs-prose {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  .docs-prose {
+    max-width: 100% !important;
+    font-size: 11pt !important;
+    line-height: 1.55 !important;
+  }
+
+  .docs-prose h1,
+  .docs-prose h2,
+  .docs-prose h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .docs-prose pre,
+  details {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+  }
+}
