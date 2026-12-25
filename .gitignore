@@ -6,6 +6,8 @@ apps/web/next-env.d.ts
 
 # Build & export artifacts
 dist/
+apps/web/public/pdfjs/
+apps/web/public/wasm/
 
 # Quality & audit outputs
 impeccable.sarif
