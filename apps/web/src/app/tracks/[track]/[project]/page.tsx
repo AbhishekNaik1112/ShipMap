@@ -7,6 +7,7 @@ import {
   BookText,
   CheckCircle2,
   Clock,
+  Code2,
   Download,
   ExternalLink,
   FolderGit2,
@@ -96,6 +97,15 @@ export default async function ProjectOverviewPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {exercises.length > 0 && (
+            <Link
+              href={`/studio/${project.id}/${exercises[0]!.slug}`}
+              className="inline-flex items-center gap-1.5 rounded-[6px] bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink hover:bg-accent-hover"
+            >
+              <Code2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Launch Studio</span>
+            </Link>
+          )}
           <Link
             href={`/docs/projects/${project.id}`}
             className="inline-flex items-center gap-1.5 rounded-[6px] border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:border-border-strong"
@@ -114,7 +124,7 @@ export default async function ProjectOverviewPage({
           <a
             href="/exports/shipmap-obsidian.zip"
             download="shipmap-obsidian.zip"
-            className="inline-flex items-center gap-1.5 rounded-[6px] bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink hover:bg-accent-hover"
+            className="inline-flex items-center gap-1.5 rounded-[6px] border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:border-border-strong hover:text-ink"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Obsidian ZIP</span>
@@ -245,13 +255,22 @@ export default async function ProjectOverviewPage({
                   </h3>
                 </div>
 
-                <Link
-                  href={`/docs/projects/${project.id}/${ex.slug}`}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] border border-hairline bg-canvas px-2.5 py-1 text-xs font-medium text-ink-secondary hover:border-border-strong hover:text-ink"
-                >
-                  <BookOpen className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                  <span>Docs Page</span>
-                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href={`/studio/${project.id}/${ex.slug}`}
+                    className="inline-flex items-center gap-1.5 rounded-[6px] bg-accent px-2.5 py-1 text-xs font-medium text-accent-ink hover:bg-accent-hover"
+                  >
+                    <Code2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Open in Studio</span>
+                  </Link>
+                  <Link
+                    href={`/docs/projects/${project.id}/${ex.slug}`}
+                    className="inline-flex items-center gap-1.5 rounded-[6px] border border-hairline bg-canvas px-2.5 py-1 text-xs font-medium text-ink-secondary hover:border-border-strong hover:text-ink"
+                  >
+                    <BookOpen className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                    <span>Docs Page</span>
+                  </Link>
+                </div>
               </div>
 
               {/* Problem Statement & Expected Behavior */}

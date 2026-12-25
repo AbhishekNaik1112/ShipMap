@@ -190,6 +190,94 @@
   .docs-prose a:hover {
     color: var(--sm-color-accent-hover);
   }
+
+  /* Focus Studio resize handles (1px hairline inside 4px hit target) */
+  .studio-resize-handle {
+    position: relative;
+    width: 4px;
+    flex: 0 0 4px;
+    cursor: col-resize;
+    touch-action: none;
+    background-color: transparent;
+  }
+
+  .studio-resize-handle::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1px;
+    transform: translateX(-50%);
+    background-color: var(--sm-color-border-hairline);
+    transition: background-color 120ms ease, width 120ms ease;
+  }
+
+  .studio-resize-handle[data-resize-handle-state="hover"]::after,
+  .studio-resize-handle[data-resize-handle-state="drag"]::after,
+  .studio-resize-handle:focus-visible::after {
+    width: 2px;
+    background-color: var(--sm-color-accent-primary);
+  }
+
+  .studio-resize-handle:focus-visible {
+    outline: 2px solid var(--sm-color-focus-ring);
+    outline-offset: -1px;
+  }
+
+  /* Focus Studio CodeMirror container height & scrollbars */
+  [data-testid="codemirror-editor"] .cm-editor {
+    height: 100%;
+    max-height: 100%;
+  }
+
+  [data-testid="codemirror-editor"] .cm-scroller,
+  [data-testid="snapshot-merge-view"] .cm-scroller {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sm-color-border-strong) transparent;
+  }
+
+  [data-testid="snapshot-merge-view"] .cm-mergeView {
+    width: 100%;
+  }
+
+  /* Studio Notes [[slug]] wikilinks */
+  .sm-wikilink {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    color: var(--sm-color-accent-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .sm-wikilink-unknown {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    background-color: var(--sm-color-bg-subtle);
+    color: var(--sm-color-text-muted);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+    border: 1px solid var(--sm-color-border-hairline);
+  }
+
+  /* Client-side BYO-PDF react-pdf canvas layout */
+  .react-pdf__Document {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .react-pdf__Page {
+    position: relative;
+    background-color: #ffffff;
+    border: 1px solid var(--sm-color-border-hairline);
+  }
+
+  .react-pdf__Page__canvas {
+    display: block;
+    max-width: 100%;
+    height: auto !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

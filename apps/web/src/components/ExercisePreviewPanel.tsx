@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BookText, Clock, Compass, Layers } from "lucide-react";
+import { ArrowRight, BookText, Clock, Code2, Compass, Layers } from "lucide-react";
 import { ConceptChips } from "./ConceptChips";
 import type { Concept, Exercise, Project, Track } from "@/lib/types";
 
@@ -132,17 +132,24 @@ export function ExercisePreviewPanel({
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={`/tracks/${project.track_id}/${project.id}`}
+            href={`/studio/${project.id}/${activeExercise.slug}`}
             className="inline-flex items-center gap-1.5 rounded-[6px] bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover"
           >
+            <Code2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Open in Studio</span>
+          </Link>
+          <Link
+            href={`/tracks/${project.track_id}/${project.id}`}
+            className="inline-flex items-center gap-1.5 rounded-[6px] border border-hairline bg-canvas px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-border-strong"
+          >
             <span>Open Project</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </Link>
           <Link
             href={`/docs/projects/${project.id}/${activeExercise.slug}`}
             className="inline-flex items-center gap-1.5 rounded-[6px] border border-hairline bg-canvas px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
           >
-            <BookText className="h-3.5 w-3.5" aria-hidden="true" />
+            <BookText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Pure Docs</span>
           </Link>
         </div>
