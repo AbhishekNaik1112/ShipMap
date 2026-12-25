@@ -1,0 +1,129 @@
+name: ShipMap Phase 1 CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  phase1-gates:
+    name: Phase 1 Verification Gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            apps/web/package-lock.json
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies & Chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install "pydantic>=2,<3" "pyyaml>=6,<7" pytest playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Install Node dependencies
+        run: |
+          npm ci
+          npm --prefix apps/web ci
+
+      - name: "Gate 1: Verify compiled design tokens"
+        run: python scripts/build_tokens.py --check
+
+      - name: "Gate 2: Verify OKLCH gamut, WCAG 2.x, and APCA contrast"
+        run: python scripts/contrast_check.py
+
+      - name: "Gate 3: Validate curriculum content, DAG, quizzes, and syntax"
+        run: python scripts/validate_content.py
+
+      - name: "Gate 4: Build and verify deterministic ZIP exports"
+        run: python scripts/export_content.py --verify
+
+      - name: "Gate 5: Run Python unit & content tests"
+        run: pytest tests/test_tokens.py tests/test_content.py tests/test_exports.py
+
+      - name: "Gate 6: Typecheck web app"
+        run: npm --prefix apps/web run typecheck
+
+      - name: "Gate 7: Lint web app"
+        run: npm --prefix apps/web run lint
+
+      - name: "Gate 8: Build Next.js web app"
+        run: npm --prefix apps/web run build
+
+      - name: "Gate 9: Anti-slop SARIF detect (impeccable)"
+        run: |
+          set +e
+          npx --no-install impeccable detect --sarif apps/web/src/ > impeccable.sarif
+          rc=$?
+          set -e
+          if [ "$rc" -eq 1 ]; then
+            echo "impeccable detect exited with error code 1"
+            exit 1
+          fi
+          python - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          sarif_path = Path("impeccable.sarif")
+          data = json.loads(sarif_path.read_text(encoding="utf-8"))
+          blocking = []
+          for run in data.get("runs", []):
+              rules_by_id = {
+                  r.get("id"): r
+                  for r in run.get("tool", {}).get("driver", {}).get("rules", [])
+                  if r.get("id")
+              }
+              for res in run.get("results", []):
+                  level = str(res.get("level", "")).lower()
+                  props = res.get("properties", {})
+                  severity = str(props.get("severity", "")).upper()
+                  priority = str(props.get("priority", "")).upper()
+                  rule_id = res.get("ruleId", "")
+                  rule_props = rules_by_id.get(rule_id, {}).get("properties", {})
+                  rule_priority = str(rule_props.get("priority", "")).upper()
+                  if (
+                      level == "error"
+                      or severity in {"P0", "P1", "ERROR", "CRITICAL", "HIGH"}
+                      or priority in {"P0", "P1"}
+                      or rule_priority in {"P0", "P1"}
+                  ):
+                      blocking.append((rule_id, level, res.get("message", {}).get("text", "")))
+
+          if blocking:
+              for rule_id, level, msg in blocking:
+                  print(f"Blocking SARIF finding [{rule_id} / {level}]: {msg}", file=sys.stderr)
+              sys.exit(1)
+          print(f"impeccable SARIF gate passed (runs={len(data.get('runs', []))}, blocking=0).")
+          PY
+
+      - name: "Gate 10: Playwright browser verification & E2E tests"
+        run: |
+          python scripts/verify_browser.py --start-server
+          pytest tests/test_browser.py
+
+      - name: Upload impeccable SARIF artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: impeccable-sarif
+          path: impeccable.sarif
+          if-no-files-found: ignore

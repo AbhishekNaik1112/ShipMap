@@ -1,0 +1,892 @@
+#!/usr/bin/env python3
+"""Playwright browser & HTTP verification suite for ShipMap Phase 1."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+from typing import IO, Iterable
+
+from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+PROXY_ENV_KEYS: tuple[str, ...] = (
+    "http_proxy",
+    "https_proxy",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "all_proxy",
+    "ALL_PROXY",
+)
+
+NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+_SERVER_LOGS: dict[int, tuple[IO[str], Path]] = {}
+
+VIEWPORTS: tuple[tuple[int, int], ...] = (
+    (375, 812),
+    (768, 1024),
+    (1024, 768),
+    (1440, 900),
+)
+
+THEMES: tuple[str, ...] = ("light", "dark")
+
+AUDIT_ROUTES: tuple[str, ...] = (
+    "/",
+    "/tracks/00-foundation/cli-http-task-runner",
+    "/docs",
+    "/docs/projects/grounded-hybrid-rag",
+)
+
+NOJS_VIEWPORTS: tuple[tuple[int, int], ...] = (
+    (375, 812),
+    (1440, 900),
+)
+
+NOJS_ROUTES: tuple[str, ...] = (
+    "/docs",
+    "/docs/projects/grounded-hybrid-rag",
+    "/docs/concepts/atomic-file-writes",
+)
+
+
+@dataclass
+class CheckFailure:
+    section: str
+    url: str
+    viewport: str
+    theme: str
+    detail: str
+
+    def format(self) -> str:
+        return (
+            f"[{self.section}] url={self.url} viewport={self.viewport} "
+            f"theme={self.theme}: {self.detail}"
+        )
+
+
+def find_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        return int(sock.getsockname()[1])
+
+
+def build_clean_env() -> dict[str, str]:
+    env = os.environ.copy()
+    for key in PROXY_ENV_KEYS:
+        env.pop(key, None)
+    return env
+
+
+def resolve_npm_executable() -> str:
+    if os.name == "nt":
+        found = shutil.which("npm.cmd") or shutil.which("npm")
+    else:
+        found = shutil.which("npm")
+    if not found:
+        raise RuntimeError("Could not locate 'npm' executable on PATH.")
+    return found
+
+
+def _read_log_tail(log_path: Path, max_chars: int = 8000) -> str:
+    try:
+        content = log_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    if len(content) > max_chars:
+        return content[-max_chars:]
+    return content
+
+
+def start_web_server(port: int, timeout_s: float = 45.0) -> subprocess.Popen[str]:
+    web_dir = REPO_ROOT / "apps/web"
+    next_bin = web_dir / "node_modules" / "next" / "dist" / "bin" / "next"
+    node_exe = shutil.which("node")
+
+    if node_exe and next_bin.is_file():
+        cmd = [
+            node_exe,
+            str(next_bin),
+            "start",
+            "--port",
+            str(port),
+            "--hostname",
+            "127.0.0.1",
+        ]
+    else:
+        npm_exe = resolve_npm_executable()
+        cmd = [
+            npm_exe,
+            "run",
+            "start",
+            "--",
+            "--port",
+            str(port),
+            "--hostname",
+            "127.0.0.1",
+        ]
+
+    fd, log_path_str = tempfile.mkstemp(prefix="shipmap-web-", suffix=".log")
+    os.close(fd)
+    log_path = Path(log_path_str)
+    log_file = log_path.open("w+", encoding="utf-8", errors="replace")
+
+    kwargs: dict[str, object] = {
+        "cwd": str(web_dir),
+        "env": build_clean_env(),
+        "stdin": subprocess.DEVNULL,
+        "stdout": log_file,
+        "stderr": subprocess.STDOUT,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+    }
+    if os.name == "nt":
+        kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kwargs["start_new_session"] = True
+
+    try:
+        proc = subprocess.Popen(cmd, **kwargs)  # type: ignore[arg-type]
+    except Exception:
+        log_file.close()
+        log_path.unlink(missing_ok=True)
+        raise
+
+    _SERVER_LOGS[id(proc)] = (log_file, log_path)
+    base_url = f"http://127.0.0.1:{port}"
+    deadline = time.monotonic() + timeout_s
+    last_err = ""
+
+    try:
+        while time.monotonic() < deadline:
+            exit_code = proc.poll()
+            if exit_code is not None:
+                log_file.flush()
+                output = _read_log_tail(log_path)
+                raise RuntimeError(
+                    f"Next.js server exited prematurely with code {exit_code}.\nOutput:\n{output}"
+                )
+            try:
+                with NO_PROXY_OPENER.open(f"{base_url}/", timeout=2.0) as resp:
+                    if resp.status == 200:
+                        return proc
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                last_err = str(exc)
+            time.sleep(0.35)
+
+        log_file.flush()
+        output = _read_log_tail(log_path)
+        raise RuntimeError(
+            f"Timed out waiting {timeout_s:.0f}s for Next.js server at {base_url}: {last_err}\nOutput:\n{output}"
+        )
+    except BaseException:
+        stop_web_server(proc)
+        raise
+
+
+def stop_web_server(proc: subprocess.Popen[str] | None) -> None:
+    if proc is None:
+        return
+    log_entry = _SERVER_LOGS.pop(id(proc), None)
+
+    try:
+        if proc.poll() is None:
+            try:
+                if os.name == "nt":
+                    subprocess.run(
+                        ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                else:
+                    pgid = os.getpgid(proc.pid)
+                    os.killpg(pgid, signal.SIGTERM)
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        os.killpg(pgid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            finally:
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=5)
+    finally:
+        if log_entry is not None:
+            log_file, log_path = log_entry
+            try:
+                log_file.close()
+            except OSError:
+                pass
+            try:
+                log_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def http_get_headers(url: str) -> tuple[int, dict[str, str]]:
+    req = urllib.request.Request(url, method="GET")
+    with NO_PROXY_OPENER.open(req, timeout=10.0) as resp:
+        headers = {k.lower(): v for k, v in resp.headers.items()}
+        return int(resp.status), headers
+
+
+def verify_coop_coep_headers(base_url: str, failures: list[CheckFailure]) -> None:
+    studio_url = f"{base_url}/studio/probe"
+    try:
+        status, headers = http_get_headers(studio_url)
+        if status != 200:
+            failures.append(
+                CheckFailure("COOP/COEP", "/studio/probe", "http", "n/a", f"Expected 200, got {status}")
+            )
+        coop = headers.get("cross-origin-opener-policy", "")
+        coep = headers.get("cross-origin-embedder-policy", "")
+        if coop != "same-origin":
+            failures.append(
+                CheckFailure(
+                    "COOP/COEP",
+                    "/studio/probe",
+                    "http",
+                    "n/a",
+                    f"Expected Cross-Origin-Opener-Policy='same-origin', got {coop!r}",
+                )
+            )
+        if coep != "require-corp":
+            failures.append(
+                CheckFailure(
+                    "COOP/COEP",
+                    "/studio/probe",
+                    "http",
+                    "n/a",
+                    f"Expected Cross-Origin-Embedder-Policy='require-corp', got {coep!r}",
+                )
+            )
+    except Exception as exc:  # noqa: BLE001
+        failures.append(CheckFailure("COOP/COEP", "/studio/probe", "http", "n/a", str(exc)))
+
+    for route in ("/", "/docs"):
+        try:
+            status, headers = http_get_headers(f"{base_url}{route}")
+            if status != 200:
+                failures.append(
+                    CheckFailure("COOP/COEP", route, "http", "n/a", f"Expected 200, got {status}")
+                )
+            coep = headers.get("cross-origin-embedder-policy", "")
+            if coep.lower() == "require-corp":
+                failures.append(
+                    CheckFailure(
+                        "COOP/COEP",
+                        route,
+                        "http",
+                        "n/a",
+                        f"Route {route} must NOT return Cross-Origin-Embedder-Policy: require-corp",
+                    )
+                )
+        except Exception as exc:  # noqa: BLE001
+            failures.append(CheckFailure("COOP/COEP", route, "http", "n/a", str(exc)))
+
+
+def attach_error_listeners(
+    page: Page,
+    console_errors: list[str],
+    page_errors: list[str],
+    bad_responses: list[str],
+) -> None:
+    def on_console(msg) -> None:
+        if msg.type == "error":
+            console_errors.append(msg.text)
+
+    def on_pageerror(err) -> None:
+        page_errors.append(str(err))
+
+    def on_response(resp) -> None:
+        if resp.status >= 400:
+            bad_responses.append(f"{resp.status} {resp.url}")
+
+    page.on("console", on_console)
+    page.on("pageerror", on_pageerror)
+    page.on("response", on_response)
+
+
+DOM_CLIPPING_AND_OVERFLOW_JS = """
+() => {
+  const vw = window.innerWidth;
+  const scrollWidth = document.documentElement.scrollWidth;
+  const overflow = scrollWidth > vw + 1;
+  const clipped = [];
+
+  const isVisible = (el) => {
+    const style = window.getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") {
+      return false;
+    }
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0.5 && rect.height > 0.5;
+  };
+
+  const candidates = document.querySelectorAll(
+    "button, a, nav a, h1, h2, [role='tab'], span[class*='rounded-[4px]'], .docs-serif-label"
+  );
+
+  for (const el of candidates) {
+    if (!isVisible(el)) continue;
+    // React Flow canvas nodes live inside an intentionally pan/zoomed overflow-hidden viewport
+    if (el.closest(".react-flow__renderer")) continue;
+    // Skip hidden mobile/desktop nav wrappers
+    if (el.closest("details.docs-mobile-nav:not([open])") && el.tagName.toLowerCase() !== "summary") {
+      continue;
+    }
+
+    const rect = el.getBoundingClientRect();
+    const inHorizontalScroll = Boolean(el.closest(".overflow-x-auto"));
+
+    if (!inHorizontalScroll && (rect.left < -1 || rect.right > vw + 1)) {
+      clipped.push(
+        `out-of-viewport(${el.tagName.toLowerCase()}): '${(el.innerText || el.getAttribute("aria-label") || "").trim().slice(0, 48)}' rect=[${Math.round(rect.left)},${Math.round(rect.right)}] vw=${vw}`
+      );
+      continue;
+    }
+
+    const tag = el.tagName.toLowerCase();
+    const isInteractiveOrChip =
+      tag === "button" ||
+      tag === "a" ||
+      el.getAttribute("role") === "tab" ||
+      el.classList.contains("docs-serif-label") ||
+      (tag === "span" && (el.className || "").includes("rounded-[4px]"));
+
+    if (isInteractiveOrChip) {
+      if (el.scrollWidth > el.clientWidth + 2) {
+        clipped.push(
+          `clipped-width(${tag}): '${(el.innerText || el.getAttribute("aria-label") || "").trim().slice(0, 48)}' scrollW=${el.scrollWidth} clientW=${el.clientWidth}`
+        );
+      }
+    }
+  }
+
+  // Explicitly audit +n disclosure controls
+  const plusButtons = document.querySelectorAll("button[aria-label^='Show '][aria-label$='more concepts']");
+  for (const btn of plusButtons) {
+    if (!isVisible(btn)) continue;
+    const rect = btn.getBoundingClientRect();
+    if (rect.left < -1 || rect.right > vw + 1 || btn.scrollWidth > btn.clientWidth + 2) {
+      clipped.push(
+        `clipped-+n-control: '${btn.innerText.trim()}' rect=[${Math.round(rect.left)},${Math.round(rect.right)}] scrollW=${btn.scrollWidth} clientW=${btn.clientWidth}`
+      );
+    }
+  }
+
+  return {
+    vw,
+    scrollWidth,
+    overflow,
+    clipped,
+  };
+}
+"""
+
+
+def audit_responsive_routes(browser: Browser, base_url: str, failures: list[CheckFailure]) -> int:
+    checks_run = 0
+    for theme in THEMES:
+        for width, height in VIEWPORTS:
+            vp_label = f"{width}x{height}"
+            context = browser.new_context(
+                viewport={"width": width, "height": height},
+                color_scheme=theme,
+            )
+            context.add_init_script(f"window.localStorage.setItem('shipmap-theme', '{theme}');")
+            try:
+                for route in AUDIT_ROUTES:
+                    checks_run += 1
+                    page = context.new_page()
+                    console_errors: list[str] = []
+                    page_errors: list[str] = []
+                    bad_responses: list[str] = []
+                    attach_error_listeners(page, console_errors, page_errors, bad_responses)
+
+                    try:
+                        resp = page.goto(f"{base_url}{route}", wait_until="load", timeout=20000)
+                        if resp is None or resp.status >= 400:
+                            failures.append(
+                                CheckFailure(
+                                    "Navigation",
+                                    route,
+                                    vp_label,
+                                    theme,
+                                    f"HTTP status {resp.status if resp else 'None'}",
+                                )
+                            )
+                            continue
+
+                        if route == "/":
+                            page.locator(".react-flow__node").first.wait_for(state="visible", timeout=10000)
+                        else:
+                            page.locator("h1").first.wait_for(state="visible", timeout=10000)
+
+                        # Allow layout & React Flow fitView timer to settle
+                        page.wait_for_timeout(250)
+
+                        applied_theme = page.evaluate(
+                            "() => document.documentElement.getAttribute('data-theme')"
+                        )
+                        if applied_theme != theme:
+                            failures.append(
+                                CheckFailure(
+                                    "Theme",
+                                    route,
+                                    vp_label,
+                                    theme,
+                                    f"Expected data-theme={theme!r}, got {applied_theme!r}",
+                                )
+                            )
+
+                        if console_errors:
+                            failures.append(
+                                CheckFailure(
+                                    "ConsoleError",
+                                    route,
+                                    vp_label,
+                                    theme,
+                                    "; ".join(console_errors),
+                                )
+                            )
+                        if page_errors:
+                            failures.append(
+                                CheckFailure(
+                                    "PageError",
+                                    route,
+                                    vp_label,
+                                    theme,
+                                    "; ".join(page_errors),
+                                )
+                            )
+                        if bad_responses:
+                            failures.append(
+                                CheckFailure(
+                                    "HTTP>=400",
+                                    route,
+                                    vp_label,
+                                    theme,
+                                    "; ".join(bad_responses),
+                                )
+                            )
+
+                        layout_info = page.evaluate(DOM_CLIPPING_AND_OVERFLOW_JS)
+                        if layout_info["overflow"]:
+                            failures.append(
+                                CheckFailure(
+                                    "Overflow",
+                                    route,
+                                    vp_label,
+                                    theme,
+                                    f"scrollWidth={layout_info['scrollWidth']} > innerWidth={layout_info['vw']}",
+                                )
+                            )
+                        for clip_msg in layout_info["clipped"]:
+                            failures.append(
+                                CheckFailure("ClippedControl", route, vp_label, theme, clip_msg)
+                            )
+                    finally:
+                        page.close()
+            finally:
+                context.close()
+    return checks_run
+
+
+def audit_interactive_explorer(browser: Browser, base_url: str, failures: list[CheckFailure]) -> int:
+    checks_run = 0
+    for width, height in ((1440, 900), (375, 812)):
+        vp_label = f"{width}x{height}"
+        context = browser.new_context(
+            viewport={"width": width, "height": height},
+            color_scheme="dark",
+        )
+        context.add_init_script("window.localStorage.setItem('shipmap-theme', 'dark');")
+        page = context.new_page()
+        console_errors: list[str] = []
+        page_errors: list[str] = []
+        bad_responses: list[str] = []
+        attach_error_listeners(page, console_errors, page_errors, bad_responses)
+
+        try:
+            page.goto(f"{base_url}/", wait_until="load", timeout=20000)
+            page.locator(".react-flow__node").first.wait_for(state="visible", timeout=10000)
+            page.wait_for_timeout(200)
+
+            # 1. Track Selector switches tracks: 00-foundation, 05-genai-engineering, 01-core-sde
+            checks_run += 1
+            track_selector = page.locator("section[aria-label='Track selector']")
+            t00_btn = track_selector.locator("button", has_text="Shared Engineering Foundation")
+            t00_btn.click()
+            if t00_btn.get_attribute("aria-pressed") != "true":
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 00 button did not become aria-pressed=true")
+                )
+            preview = page.locator("section[aria-label='Live exercise preview']")
+            preview.wait_for(state="visible", timeout=5000)
+            if "CLI Task Runner & Resilient HTTP Client" not in preview.inner_text():
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 00 preview did not display cli-http-task-runner")
+                )
+
+            t05_btn = track_selector.locator("button", has_text="Gen AI Engineering")
+            t05_btn.click()
+            if t05_btn.get_attribute("aria-pressed") != "true":
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 05 button did not become aria-pressed=true")
+                )
+            if "Grounded Hybrid RAG with Citation Verification" not in preview.inner_text():
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 05 preview did not display Grounded Hybrid RAG")
+                )
+
+            t01_btn = track_selector.locator("button", has_text="Core SDE / SWE")
+            t01_btn.click()
+            if t01_btn.get_attribute("aria-pressed") != "true":
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 01 button did not become aria-pressed=true")
+                )
+            meta_preview = page.locator("section[aria-label='Track summary preview']")
+            meta_preview.wait_for(state="visible", timeout=5000)
+            if "Planned — Track Metadata" not in meta_preview.inner_text():
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 01 metadata preview did not render")
+                )
+
+            # Return to Track 00 for Graph/Table + Project/Exercise selection checks
+            t00_btn.click()
+            preview.wait_for(state="visible", timeout=5000)
+
+            # 2. Dual View Toggle: Graph View (.react-flow__node) <-> Curriculum Table (<table> with tabular-nums)
+            checks_run += 1
+            mode_group = page.locator("[role='group'][aria-label='Curriculum display mode']")
+            graph_btn = mode_group.locator("button", has_text="Graph View")
+            table_btn = mode_group.locator("button", has_text="Curriculum Table")
+
+            if graph_btn.get_attribute("aria-pressed") != "true":
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Graph View should be active initially")
+                )
+            if page.locator(".react-flow__node").count() < 2:
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "React Flow rendered fewer than 2 nodes on Track 00")
+                )
+
+            table_btn.click()
+            if table_btn.get_attribute("aria-pressed") != "true":
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Curriculum Table button did not toggle aria-pressed=true")
+                )
+            table_el = page.locator("section[aria-label='Curriculum table'] table")
+            table_el.wait_for(state="visible", timeout=5000)
+            if table_el.locator(".tabular-nums").count() == 0:
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Curriculum Table missing tabular-nums cells")
+                )
+
+            # 3. Clicking a project and exercise updates Exercise Preview Panel
+            checks_run += 1
+            sql_row_btn = table_el.locator("button", has_text="SQL Expense Ledger with Schema Migrations")
+            sql_row_btn.click()
+            if "SQL Expense Ledger with Schema Migrations" not in preview.locator("h2").inner_text():
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Clicking SQL Expense Ledger row did not update preview panel")
+                )
+
+            tabs = preview.locator("[role='tab']")
+            if tabs.count() < 3:
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", f"Expected >= 3 exercise tabs, found {tabs.count()}")
+                )
+            else:
+                tabs.nth(1).click()
+                if tabs.nth(1).get_attribute("aria-selected") != "true":
+                    failures.append(
+                        CheckFailure("Explorer", "/", vp_label, "dark", "Clicking 2nd exercise tab did not set aria-selected=true")
+                    )
+                ex_heading = preview.locator("h3").inner_text().strip()
+                if not ex_heading.startswith("2."):
+                    failures.append(
+                        CheckFailure("Explorer", "/", vp_label, "dark", f"Expected exercise heading '2. ...', got {ex_heading!r}")
+                    )
+
+            # Switch back to All Tracks + Graph View and verify React Flow node count >= 10
+            track_selector.locator("button", has_text="All Tracks (Overview)").click()
+            graph_btn.click()
+            page.locator(".react-flow__node").first.wait_for(state="visible", timeout=5000)
+            if page.locator(".react-flow__node").count() < 10:
+                failures.append(
+                    CheckFailure(
+                        "Explorer",
+                        "/",
+                        vp_label,
+                        "dark",
+                        f"Expected 10 track nodes in All Tracks Graph View, got {page.locator('.react-flow__node').count()}",
+                    )
+                )
+
+            # 4. Ctrl+K opens Command Search and filters results
+            checks_run += 1
+            page.keyboard.press("Control+k")
+            dialog = page.locator("[role='dialog']")
+            dialog.wait_for(state="visible", timeout=5000)
+            search_input = dialog.locator("input[type='search']")
+            search_input.fill("Hybrid RAG")
+            options = dialog.locator("[role='option']")
+            if options.count() == 0:
+                failures.append(
+                    CheckFailure("CommandSearch", "/", vp_label, "dark", "Search for 'Hybrid RAG' returned 0 results")
+                )
+            elif "Grounded Hybrid RAG" not in options.first.inner_text():
+                failures.append(
+                    CheckFailure(
+                        "CommandSearch",
+                        "/",
+                        vp_label,
+                        "dark",
+                        f"Expected top search result for 'Hybrid RAG' to mention Grounded Hybrid RAG, got {options.first.inner_text()!r}",
+                    )
+                )
+            page.keyboard.press("Escape")
+            dialog.wait_for(state="hidden", timeout=5000)
+
+            if console_errors or page_errors or bad_responses:
+                failures.append(
+                    CheckFailure(
+                        "ExplorerErrors",
+                        "/",
+                        vp_label,
+                        "dark",
+                        f"console={console_errors} page={page_errors} http={bad_responses}",
+                    )
+                )
+        finally:
+            page.close()
+            context.close()
+
+    return checks_run
+
+
+def audit_pure_docs_no_js(browser: Browser, base_url: str, failures: list[CheckFailure]) -> int:
+    checks_run = 0
+    for width, height in NOJS_VIEWPORTS:
+        vp_label = f"{width}x{height}"
+        context: BrowserContext = browser.new_context(
+            viewport={"width": width, "height": height},
+            java_script_enabled=False,
+        )
+        try:
+            for route in NOJS_ROUTES:
+                checks_run += 1
+                page = context.new_page()
+                bad_responses: list[str] = []
+                page.on("response", lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+                try:
+                    resp = page.goto(f"{base_url}{route}", wait_until="load", timeout=20000)
+                    if resp is None or resp.status >= 400:
+                        failures.append(
+                            CheckFailure("NoJS-Docs", route, vp_label, "default", f"HTTP status {resp.status if resp else 'None'}")
+                        )
+                        continue
+                    if bad_responses:
+                        failures.append(
+                            CheckFailure("NoJS-Docs", route, vp_label, "default", f"HTTP>=400: {bad_responses}")
+                        )
+
+                    prose = page.locator("article.docs-prose")
+                    prose.wait_for(state="visible", timeout=5000)
+                    text_len = len(prose.inner_text().strip())
+                    h1_text = prose.locator("h1").first.inner_text().strip()
+                    if text_len < 150 or not h1_text:
+                        failures.append(
+                            CheckFailure(
+                                "NoJS-Docs",
+                                route,
+                                vp_label,
+                                "default",
+                                f"Page content insufficient (text_len={text_len}, h1={h1_text!r})",
+                            )
+                        )
+
+                    dims = page.evaluate(
+                        "() => ({ sw: document.documentElement.scrollWidth, vw: window.innerWidth })"
+                    )
+                    if dims["sw"] > dims["vw"] + 1:
+                        failures.append(
+                            CheckFailure(
+                                "NoJS-Overflow",
+                                route,
+                                vp_label,
+                                "default",
+                                f"scrollWidth={dims['sw']} > innerWidth={dims['vw']}",
+                            )
+                        )
+                finally:
+                    page.close()
+
+            # Test pure-HTML navigation + <details> quiz reveal + zero-JS CSS serif toggle
+            checks_run += 1
+            page = context.new_page()
+            try:
+                page.goto(f"{base_url}/docs", wait_until="load", timeout=20000)
+                page.locator("article.docs-prose a[href='/docs/tracks/05-genai-engineering']").first.click()
+                page.wait_for_load_state("load")
+                if not page.url.endswith("/docs/tracks/05-genai-engineering"):
+                    failures.append(
+                        CheckFailure("NoJS-Nav", "/docs", vp_label, "default", f"Failed link nav to track, url={page.url}")
+                    )
+
+                page.locator("article.docs-prose a[href='/docs/projects/grounded-hybrid-rag']").first.click()
+                page.wait_for_load_state("load")
+                if not page.url.endswith("/docs/projects/grounded-hybrid-rag"):
+                    failures.append(
+                        CheckFailure("NoJS-Nav", "/docs/tracks/05-genai-engineering", vp_label, "default", f"Failed link nav to project, url={page.url}")
+                    )
+
+                page.goto(f"{base_url}/docs/concepts/atomic-file-writes", wait_until="load", timeout=20000)
+                quiz_details = page.locator("article.docs-prose details").first
+                if quiz_details.get_attribute("open") is not None:
+                    failures.append(
+                        CheckFailure("NoJS-Quiz", "/docs/concepts/atomic-file-writes", vp_label, "default", "Quiz <details> should start closed")
+                    )
+                quiz_details.locator("summary").click()
+                if quiz_details.get_attribute("open") is None:
+                    failures.append(
+                        CheckFailure("NoJS-Quiz", "/docs/concepts/atomic-file-writes", vp_label, "default", "Clicking <summary> did not open <details>")
+                    )
+
+                toggle_input = page.locator("#docs-serif-toggle")
+                toggle_label = page.locator("label[for='docs-serif-toggle']")
+                if toggle_input.is_checked():
+                    failures.append(
+                        CheckFailure("NoJS-Serif", "/docs/concepts/atomic-file-writes", vp_label, "default", "#docs-serif-toggle should start unchecked")
+                    )
+                toggle_label.click()
+                if not toggle_input.is_checked():
+                    failures.append(
+                        CheckFailure("NoJS-Serif", "/docs/concepts/atomic-file-writes", vp_label, "default", "Clicking label did not check #docs-serif-toggle with JS disabled")
+                    )
+                font_family = page.locator(".docs-prose").evaluate(
+                    "el => window.getComputedStyle(el).fontFamily"
+                )
+                if "newsreader" not in font_family.lower():
+                    failures.append(
+                        CheckFailure(
+                            "NoJS-Serif",
+                            "/docs/concepts/atomic-file-writes",
+                            vp_label,
+                            "default",
+                            f"Expected .docs-prose computed fontFamily to include Newsreader, got {font_family!r}",
+                        )
+                    )
+            finally:
+                page.close()
+        finally:
+            context.close()
+    return checks_run
+
+
+def run_all_checks(base_url: str) -> tuple[bool, dict[str, int], list[CheckFailure]]:
+    failures: list[CheckFailure] = []
+    verify_coop_coep_headers(base_url, failures)
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(
+            headless=True,
+            args=["--no-proxy-server"],
+            env=build_clean_env(),
+        )
+        try:
+            responsive_checks = audit_responsive_routes(browser, base_url, failures)
+            explorer_checks = audit_interactive_explorer(browser, base_url, failures)
+            nojs_checks = audit_pure_docs_no_js(browser, base_url, failures)
+        finally:
+            browser.close()
+
+    stats = {
+        "coop_coep_routes": 3,
+        "responsive_matrix_checks": responsive_checks,
+        "explorer_checks": explorer_checks,
+        "nojs_docs_checks": nojs_checks,
+    }
+    return len(failures) == 0, stats, failures
+
+
+def parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Run Playwright responsive, theme, no-JS docs, and COOP/COEP checks for ShipMap."
+    )
+    parser.add_argument(
+        "--base-url",
+        default="http://127.0.0.1:3000",
+        help="Target base URL when using an already-running Next.js server (default: http://127.0.0.1:3000).",
+    )
+    parser.add_argument(
+        "--start-server",
+        action="store_true",
+        help="Spawn `npm --prefix apps/web run start -- --port <free-port>` and terminate it cleanly on exit.",
+    )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=45.0,
+        help="Startup timeout in seconds when --start-server is enabled (default: 45).",
+    )
+    return parser.parse_args(list(argv) if argv is not None else None)
+
+
+def main(argv: Iterable[str] | None = None) -> int:
+    args = parse_args(argv)
+    proc: subprocess.Popen[str] | None = None
+    try:
+        if args.start_server:
+            port = find_free_port()
+            base_url = f"http://127.0.0.1:{port}"
+            proc = start_web_server(port, timeout_s=args.timeout)
+        else:
+            base_url = args.base_url.rstrip("/")
+
+        ok, stats, failures = run_all_checks(base_url)
+    except Exception as exc:  # noqa: BLE001
+        print(f"Browser verification ERROR: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        stop_web_server(proc)
+
+    if ok:
+        print(
+            "Browser verification PASSED: "
+            f"COOP/COEP={stats['coop_coep_routes']} routes, "
+            f"responsive_matrix={stats['responsive_matrix_checks']} checks "
+            f"({len(THEMES)} themes x {len(VIEWPORTS)} viewports x {len(AUDIT_ROUTES)} routes), "
+            f"explorer_interactive={stats['explorer_checks']} suites, "
+            f"nojs_docs={stats['nojs_docs_checks']} checks."
+        )
+        return 0
+
+    print(f"Browser verification FAILED ({len(failures)} issue(s)):", file=sys.stderr)
+    for item in failures:
+        print(f"  - {item.format()}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
