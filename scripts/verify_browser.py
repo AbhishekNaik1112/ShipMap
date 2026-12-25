@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Playwright browser & HTTP verification suite for ShipMap Phase 1."""
+"""Playwright browser & HTTP verification suite for ShipMap Phase 1 & Phase 2."""
 
 from __future__ import annotations
 
@@ -48,6 +48,20 @@ AUDIT_ROUTES: tuple[str, ...] = (
     "/tracks/00-foundation/cli-http-task-runner",
     "/docs",
     "/docs/projects/grounded-hybrid-rag",
+    "/studio",
+    "/studio/cli-http-task-runner/01-atomic-task-store",
+    "/studio/sql-expense-ledger/01-normalized-ledger-schema",
+)
+
+COOP_COEP_ISOLATED_ROUTES: tuple[str, ...] = (
+    "/studio",
+    "/studio/probe",
+    "/studio/cli-http-task-runner/01-atomic-task-store",
+)
+
+COOP_COEP_UNISOLATED_ROUTES: tuple[str, ...] = (
+    "/",
+    "/docs",
 )
 
 NOJS_VIEWPORTS: tuple[tuple[int, int], ...] = (
@@ -207,12 +221,17 @@ def stop_web_server(proc: subprocess.Popen[str] | None) -> None:
         if proc.poll() is None:
             try:
                 if os.name == "nt":
-                    subprocess.run(
-                        ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                        capture_output=True,
-                        text=True,
-                        check=False,
-                    )
+                    try:
+                        subprocess.run(
+                            ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                            stdin=subprocess.DEVNULL,
+                            capture_output=True,
+                            text=True,
+                            check=False,
+                            timeout=5,
+                        )
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
                 else:
                     pgid = os.getpgid(proc.pid)
                     os.killpg(pgid, signal.SIGTERM)
@@ -220,14 +239,17 @@ def stop_web_server(proc: subprocess.Popen[str] | None) -> None:
                         proc.wait(timeout=5)
                     except subprocess.TimeoutExpired:
                         os.killpg(pgid, signal.SIGKILL)
-            except ProcessLookupError:
+            except (ProcessLookupError, OSError):
                 pass
             finally:
                 try:
                     proc.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     proc.kill()
-                    proc.wait(timeout=5)
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        pass
     finally:
         if log_entry is not None:
             log_file, log_path = log_entry
@@ -248,40 +270,43 @@ def http_get_headers(url: str) -> tuple[int, dict[str, str]]:
         return int(resp.status), headers
 
 
-def verify_coop_coep_headers(base_url: str, failures: list[CheckFailure]) -> None:
-    studio_url = f"{base_url}/studio/probe"
-    try:
-        status, headers = http_get_headers(studio_url)
-        if status != 200:
-            failures.append(
-                CheckFailure("COOP/COEP", "/studio/probe", "http", "n/a", f"Expected 200, got {status}")
-            )
-        coop = headers.get("cross-origin-opener-policy", "")
-        coep = headers.get("cross-origin-embedder-policy", "")
-        if coop != "same-origin":
-            failures.append(
-                CheckFailure(
-                    "COOP/COEP",
-                    "/studio/probe",
-                    "http",
-                    "n/a",
-                    f"Expected Cross-Origin-Opener-Policy='same-origin', got {coop!r}",
+def verify_coop_coep_headers(base_url: str, failures: list[CheckFailure]) -> int:
+    checked = 0
+    for route in COOP_COEP_ISOLATED_ROUTES:
+        checked += 1
+        try:
+            status, headers = http_get_headers(f"{base_url}{route}")
+            if status != 200:
+                failures.append(
+                    CheckFailure("COOP/COEP", route, "http", "n/a", f"Expected 200, got {status}")
                 )
-            )
-        if coep != "require-corp":
-            failures.append(
-                CheckFailure(
-                    "COOP/COEP",
-                    "/studio/probe",
-                    "http",
-                    "n/a",
-                    f"Expected Cross-Origin-Embedder-Policy='require-corp', got {coep!r}",
+            coop = headers.get("cross-origin-opener-policy", "")
+            coep = headers.get("cross-origin-embedder-policy", "")
+            if coop != "same-origin":
+                failures.append(
+                    CheckFailure(
+                        "COOP/COEP",
+                        route,
+                        "http",
+                        "n/a",
+                        f"Expected Cross-Origin-Opener-Policy='same-origin', got {coop!r}",
+                    )
                 )
-            )
-    except Exception as exc:  # noqa: BLE001
-        failures.append(CheckFailure("COOP/COEP", "/studio/probe", "http", "n/a", str(exc)))
+            if coep != "require-corp":
+                failures.append(
+                    CheckFailure(
+                        "COOP/COEP",
+                        route,
+                        "http",
+                        "n/a",
+                        f"Expected Cross-Origin-Embedder-Policy='require-corp', got {coep!r}",
+                    )
+                )
+        except Exception as exc:  # noqa: BLE001
+            failures.append(CheckFailure("COOP/COEP", route, "http", "n/a", str(exc)))
 
-    for route in ("/", "/docs"):
+    for route in COOP_COEP_UNISOLATED_ROUTES:
+        checked += 1
         try:
             status, headers = http_get_headers(f"{base_url}{route}")
             if status != 200:
@@ -301,6 +326,7 @@ def verify_coop_coep_headers(base_url: str, failures: list[CheckFailure]) -> Non
                 )
         except Exception as exc:  # noqa: BLE001
             failures.append(CheckFailure("COOP/COEP", route, "http", "n/a", str(exc)))
+    return checked
 
 
 def attach_error_listeners(
@@ -457,6 +483,19 @@ def audit_responsive_routes(browser: Browser, base_url: str, failures: list[Chec
                                     f"Expected data-theme={theme!r}, got {applied_theme!r}",
                                 )
                             )
+
+                        if route.startswith("/studio"):
+                            isolated = page.evaluate("() => window.crossOriginIsolated === true")
+                            if not isolated:
+                                failures.append(
+                                    CheckFailure(
+                                        "CrossOriginIsolated",
+                                        route,
+                                        vp_label,
+                                        theme,
+                                        "Expected window.crossOriginIsolated === true on Studio route",
+                                    )
+                                )
 
                         if console_errors:
                             failures.append(
@@ -806,7 +845,7 @@ def audit_pure_docs_no_js(browser: Browser, base_url: str, failures: list[CheckF
 
 def run_all_checks(base_url: str) -> tuple[bool, dict[str, int], list[CheckFailure]]:
     failures: list[CheckFailure] = []
-    verify_coop_coep_headers(base_url, failures)
+    coop_coep_count = verify_coop_coep_headers(base_url, failures)
 
     with sync_playwright() as p:
         browser = p.chromium.launch(
@@ -822,7 +861,7 @@ def run_all_checks(base_url: str) -> tuple[bool, dict[str, int], list[CheckFailu
             browser.close()
 
     stats = {
-        "coop_coep_routes": 3,
+        "coop_coep_routes": coop_coep_count,
         "responsive_matrix_checks": responsive_checks,
         "explorer_checks": explorer_checks,
         "nojs_docs_checks": nojs_checks,
