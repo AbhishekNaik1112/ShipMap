@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -33,7 +33,14 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./shipmap_dev.db"
     redis_url: str = ""
     secret_key: str = "shipmap-dev-secret-change-in-production"
-    cli_receipt_secret: str = "shipmap-dev-cli-receipt-secret"
+    cli_receipt_secret: str = Field(
+        default="shipmap-dev-cli-receipt-secret",
+        validation_alias=AliasChoices(
+            "CLI_RECEIPT_SECRET",
+            "CLI_SIGNING_SECRET",
+            "cli_receipt_secret",
+        ),
+    )
     sandbox_url: str = ""
     github_client_id: str = ""
     github_client_secret: str = ""
