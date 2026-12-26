@@ -42,7 +42,9 @@ function formatReceiptTimestamp(ts: number): string {
 
 export function LocalCliPanel({ bundle, onStatusChange }: LocalCliPanelProps) {
   const exerciseId = `${bundle.project.id}/${bundle.exercise.slug}`;
-  const shipmapVerifyCmd = `shipmap verify ${exerciseId}`;
+  const shipmapInitCmd = `shipmap init ${bundle.project.id} ${bundle.exercise.slug} --dir .`;
+  const shipmapVerifyCmd = "shipmap verify .";
+  const shipmapSubmitCmd = "shipmap submit . --api-url <url> --dry-run";
   const specCommand = bundle.exercise.verification_spec.command;
   const rubricItems = bundle.exercise.verification_spec.rubric;
   const limitationNote = bundle.runtime.pyodideLimitationNote;
@@ -53,13 +55,18 @@ export function LocalCliPanel({ bundle, onStatusChange }: LocalCliPanelProps) {
     undefined
   );
 
-  const [copiedKey, setCopiedKey] = useState<"shipmap" | "spec" | null>(null);
+  const [copiedKey, setCopiedKey] = useState<
+    "init" | "verify" | "submit" | "spec" | null
+  >(null);
 
   const checkedIndices = runtimeState?.checkedRubricIndices ?? [];
   const isSelfVerified = runtimeState?.lastStatus === "self_verified";
   const verifiedAt = isSelfVerified ? runtimeState?.updatedAt : undefined;
 
-  async function handleCopy(key: "shipmap" | "spec", text: string) {
+  async function handleCopy(
+    key: "init" | "verify" | "submit" | "spec",
+    text: string
+  ) {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
@@ -129,21 +136,63 @@ export function LocalCliPanel({ bundle, onStatusChange }: LocalCliPanelProps) {
         <div className="space-y-2">
           <div className="space-y-1">
             <p className="text-[11px] font-medium text-ink-secondary">
-              ShipMap CLI Wrapper
+              1. Initialize Local Workspace (<code>shipmap-cli</code>)
+            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-hairline bg-canvas px-2.5 py-2 font-mono text-[11px]">
+              <code className="break-all text-ink">{shipmapInitCmd}</code>
+              <button
+                type="button"
+                onClick={() => void handleCopy("init", shipmapInitCmd)}
+                className="inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-surface px-2 py-1 text-[11px] text-ink-secondary hover:border-border-strong hover:text-ink"
+              >
+                {copiedKey === "init" ? (
+                  <Check className="h-3 w-3 shrink-0 text-pass" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3 w-3 shrink-0" aria-hidden="true" />
+                )}
+                <span>{copiedKey === "init" ? "Copied" : "Copy"}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <p className="text-[11px] font-medium text-ink-secondary">
+              2. Run Official Local Verification
             </p>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-hairline bg-canvas px-2.5 py-2 font-mono text-[11px]">
               <code className="break-all text-ink">{shipmapVerifyCmd}</code>
               <button
                 type="button"
-                onClick={() => void handleCopy("shipmap", shipmapVerifyCmd)}
+                onClick={() => void handleCopy("verify", shipmapVerifyCmd)}
                 className="inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-surface px-2 py-1 text-[11px] text-ink-secondary hover:border-border-strong hover:text-ink"
               >
-                {copiedKey === "shipmap" ? (
+                {copiedKey === "verify" ? (
                   <Check className="h-3 w-3 shrink-0 text-pass" aria-hidden="true" />
                 ) : (
                   <Copy className="h-3 w-3 shrink-0" aria-hidden="true" />
                 )}
-                <span>{copiedKey === "shipmap" ? "Copied" : "Copy"}</span>
+                <span>{copiedKey === "verify" ? "Copied" : "Copy"}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <p className="text-[11px] font-medium text-ink-secondary">
+              3. Inspect or Submit Signed Receipt
+            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-hairline bg-canvas px-2.5 py-2 font-mono text-[11px]">
+              <code className="break-all text-ink">{shipmapSubmitCmd}</code>
+              <button
+                type="button"
+                onClick={() => void handleCopy("submit", shipmapSubmitCmd)}
+                className="inline-flex items-center gap-1 rounded-[4px] border border-hairline bg-surface px-2 py-1 text-[11px] text-ink-secondary hover:border-border-strong hover:text-ink"
+              >
+                {copiedKey === "submit" ? (
+                  <Check className="h-3 w-3 shrink-0 text-pass" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3 w-3 shrink-0" aria-hidden="true" />
+                )}
+                <span>{copiedKey === "submit" ? "Copied" : "Copy"}</span>
               </button>
             </div>
           </div>

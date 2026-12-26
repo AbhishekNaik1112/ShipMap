@@ -148,7 +148,7 @@ export default async function DocsPage({ params }: DocsPageProps) {
           </table>
         </div>
 
-        <h2>Active Phase 1 Projects</h2>
+        <h2>Active Projects</h2>
         <ul>
           {curriculum.projects.map((p) => (
             <li key={p.id}>

@@ -117,7 +117,7 @@ export function DailyReviewWorkbench({
             if (syncRes.cards.length > 0) {
               return upsertSyncedFsrsCards(syncRes.cards.map(apiFsrsCardToLocal));
             }
-            return getReviewQueueRemote(72).then((queue) => {
+            return getReviewQueueRemote(Math.min(Math.max(cards.length, 1), 200)).then((queue) => {
               const remoteCards = queue.items
                 .map((item) => item.card)
                 .filter((c): c is NonNullable<typeof c> => c !== null)
@@ -137,7 +137,7 @@ export function DailyReviewWorkbench({
     updateSession();
     window.addEventListener(AUTH_CHANGE_EVENT, updateSession);
     return () => window.removeEventListener(AUTH_CHANGE_EVENT, updateSession);
-  }, [apiConfigured]);
+  }, [apiConfigured, cards.length]);
 
   const storedById = useMemo(() => {
     const map = new Map<string, FsrsCardRecord>();
@@ -333,7 +333,7 @@ export function DailyReviewWorkbench({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
           <label htmlFor="review-concept-filter" className="sr-only">
             Filter by concept
           </label>
@@ -347,7 +347,7 @@ export function DailyReviewWorkbench({
               setReviewAhead(false);
               setNowMs(Date.now());
             }}
-            className="h-8 max-w-full rounded-[6px] border border-hairline bg-surface px-2.5 text-xs text-ink focus:border-accent focus:outline-none"
+            className="h-8 w-full min-w-0 max-w-full rounded-[6px] border border-hairline bg-surface px-2.5 text-xs text-ink focus:border-accent focus:outline-none sm:w-auto"
           >
             <option value="all">
               All Concepts ({cards.length} cards)

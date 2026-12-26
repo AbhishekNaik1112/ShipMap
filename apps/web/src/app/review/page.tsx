@@ -10,7 +10,7 @@ import type { SourceEntry } from "@/lib/types";
 export const metadata: Metadata = {
   title: "Daily Review (FSRS)",
   description:
-    "Spaced-repetition diagnostic review across all 72 ShipMap concept cards with offline IndexedDB persistence and optional cloud sync.",
+    "Spaced-repetition diagnostic review across all ShipMap concept cards with offline IndexedDB persistence and optional cloud sync.",
 };
 
 export default function ReviewPage() {

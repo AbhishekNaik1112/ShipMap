@@ -194,6 +194,98 @@ export function getRuntimeCapabilities(
     };
   }
 
+  if (projectId === "rate-limiter-circuit-breaker") {
+    return {
+      primary: "pyodide",
+      supportsPyodide: true,
+      supportsPGlite: false,
+      supportsWebContainer: false,
+      supportsLocalCli: true,
+      requiredPythonPackages: ["pytest"],
+    };
+  }
+
+  if (projectId === "accessible-headless-primitives") {
+    return {
+      primary: "webcontainer",
+      supportsPyodide: false,
+      supportsPGlite: false,
+      supportsWebContainer: true,
+      supportsLocalCli: true,
+      requiredPythonPackages: [],
+    };
+  }
+
+  if (projectId === "idempotent-payments-webhooks") {
+    const supportsSqlInspector =
+      exerciseSlug === "01-idempotency-key-ledger" ||
+      exerciseSlug === "02-transactional-outbox-worker";
+    return {
+      primary: "pyodide",
+      supportsPyodide: true,
+      supportsPGlite: supportsSqlInspector,
+      supportsWebContainer: false,
+      supportsLocalCli: true,
+      requiredPythonPackages: ["pytest"],
+    };
+  }
+
+  if (projectId === "multi-tenant-rbac-tracker") {
+    if (
+      exerciseSlug === "01-tenant-rbac-policy-guard" ||
+      exerciseSlug === "02-sse-optimistic-event-log"
+    ) {
+      return {
+        primary: "webcontainer",
+        supportsPyodide: false,
+        supportsPGlite: false,
+        supportsWebContainer: true,
+        supportsLocalCli: true,
+        requiredPythonPackages: [],
+      };
+    }
+    return {
+      primary: "pyodide",
+      supportsPyodide: true,
+      supportsPGlite: false,
+      supportsWebContainer: false,
+      supportsLocalCli: true,
+      requiredPythonPackages: ["pytest"],
+    };
+  }
+
+  if (projectId === "contract-property-e2e-harness") {
+    if (exerciseSlug === "03-resilient-network-mock-har") {
+      return {
+        primary: "webcontainer",
+        supportsPyodide: false,
+        supportsPGlite: false,
+        supportsWebContainer: true,
+        supportsLocalCli: true,
+        requiredPythonPackages: [],
+      };
+    }
+    return {
+      primary: "pyodide",
+      supportsPyodide: true,
+      supportsPGlite: false,
+      supportsWebContainer: false,
+      supportsLocalCli: true,
+      requiredPythonPackages: ["pytest"],
+    };
+  }
+
+  if (projectId === "blue-green-slo-pipeline") {
+    return {
+      primary: "local_cli",
+      supportsPyodide: true,
+      supportsPGlite: false,
+      supportsWebContainer: false,
+      supportsLocalCli: true,
+      requiredPythonPackages: ["pytest"],
+    };
+  }
+
   return {
     primary: "local_cli",
     supportsPyodide: false,
