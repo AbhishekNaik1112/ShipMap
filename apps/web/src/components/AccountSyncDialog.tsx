@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   AlertCircle,
   CheckCircle2,
+  Cloud,
   CloudOff,
   Download,
   Github,
@@ -13,6 +15,7 @@ import {
   LogIn,
   LogOut,
   RefreshCw,
+  Shield,
   Trash2,
   User,
   UserPlus,
@@ -40,6 +43,7 @@ import {
   type ApiUser,
   type GithubOAuthStatus,
 } from "@/lib/api-client";
+import type { FsrsCardState } from "@/lib/fsrs";
 import {
   exportLocalBackupJson,
   getLocalDataSummary,
@@ -57,7 +61,39 @@ import {
   upsertSyncedSnapshot,
   upsertSyncedWorkspace,
   type LocalDataSummary,
+  type NoteRecord,
+  type SnapshotRecord,
+  type WorkspaceRecord,
 } from "@/lib/studio-db";
+
+interface AccountSyncDialogProps {
+  auth0Configured?: boolean;
+}
+
+interface Auth0UserProfile {
+  sub: string;
+  email: string | null;
+  name: string | null;
+  picture: string | null;
+  role: "learner" | "admin";
+}
+
+interface Auth0MeResponse {
+  configured: boolean;
+  authenticated: boolean;
+  user: Auth0UserProfile | null;
+}
+
+interface D1SyncResponse {
+  ok: boolean;
+  pushedCount: number;
+  conflicts: number;
+  workspaces: WorkspaceRecord[];
+  snapshots: Array<Omit<SnapshotRecord, "id"> & { serverId?: string }>;
+  notes: NoteRecord[];
+  fsrsCards: FsrsCardState[];
+  syncedAt: string;
+}
 
 const EMPTY_SUMMARY: LocalDataSummary = {
   workspaces: 0,
@@ -77,6 +113,15 @@ interface SyncReport {
   completedAt: string;
 }
 
+function hasAuth0HintCookie(): boolean {
+  if (typeof document === "undefined") {
+    return false;
+  }
+  return document.cookie
+    .split(";")
+    .some((part) => part.trim() === "shipmap_auth_hint=1");
+}
+
 function triggerJsonDownload(filename: string, content: string) {
   const blob = new Blob([content], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -89,10 +134,16 @@ function triggerJsonDownload(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-export function AccountSyncDialog() {
+export function AccountSyncDialog({
+  auth0Configured = false,
+}: AccountSyncDialogProps) {
   const apiConfigured = isApiConfigured();
+  const useAuth0 = auth0Configured;
+  const useLegacyApi = !auth0Configured && apiConfigured;
+
   const [open, setOpen] = useState(false);
   const [summary, setSummary] = useState<LocalDataSummary>(EMPTY_SUMMARY);
+  const [auth0User, setAuth0User] = useState<Auth0UserProfile | null>(null);
   const [user, setUser] = useState<ApiUser | null>(null);
   const [githubStatus, setGithubStatus] = useState<GithubOAuthStatus>({
     configured: false,
@@ -118,8 +169,38 @@ export function AccountSyncDialog() {
     }
   }, []);
 
+  const fetchAuth0Me = useCallback(async (): Promise<Auth0UserProfile | null> => {
+    const res = await fetch("/api/auth/me", {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      return null;
+    }
+    const payload = (await res.json()) as Auth0MeResponse;
+    return payload.authenticated && payload.user ? payload.user : null;
+  }, []);
+
   const refreshAuthIfHinted = useCallback(async () => {
-    if (!apiConfigured || !hasSessionHint()) {
+    if (useAuth0) {
+      if (!hasAuth0HintCookie()) {
+        setAuth0User(null);
+        return;
+      }
+      setAuthLoading(true);
+      try {
+        const me = await fetchAuth0Me();
+        setAuth0User(me);
+      } catch {
+        // keep silent on initial hinted check
+      } finally {
+        setAuthLoading(false);
+      }
+      return;
+    }
+
+    if (!useLegacyApi || !hasSessionHint()) {
       setUser(null);
       return;
     }
@@ -132,10 +213,14 @@ export function AccountSyncDialog() {
     } finally {
       setAuthLoading(false);
     }
-  }, [apiConfigured]);
+  }, [useAuth0, useLegacyApi, fetchAuth0Me]);
 
-  // Lazy auth check on mount ONLY when local session hint exists
+  // Lazy auth check on mount ONLY when session hint cookie/key exists.
+  // CRITICAL: When neither auth0Configured nor apiConfigured is true, zero network requests occur.
   useEffect(() => {
+    if (!useAuth0 && !useLegacyApi) {
+      return;
+    }
     void refreshAuthIfHinted();
     const handleAuthEvent = () => {
       if (!hasSessionHint()) {
@@ -146,7 +231,7 @@ export function AccountSyncDialog() {
     };
     window.addEventListener(AUTH_CHANGE_EVENT, handleAuthEvent);
     return () => window.removeEventListener(AUTH_CHANGE_EVENT, handleAuthEvent);
-  }, [refreshAuthIfHinted]);
+  }, [useAuth0, useLegacyApi, refreshAuthIfHinted]);
 
   // Refresh local summary & optional remote status when dialog opens
   useEffect(() => {
@@ -155,10 +240,28 @@ export function AccountSyncDialog() {
       return;
     }
     void refreshSummary();
-    if (!apiConfigured) return;
+    if (!useAuth0 && !useLegacyApi) {
+      return;
+    }
 
     let cancelled = false;
     setAuthLoading(true);
+
+    if (useAuth0) {
+      void fetchAuth0Me()
+        .catch(() => null)
+        .then((me) => {
+          if (cancelled) return;
+          setAuth0User(me);
+        })
+        .finally(() => {
+          if (!cancelled) setAuthLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     void Promise.all([
       getAuthMe().catch(() => null),
       getGithubOAuthStatus().catch(() => ({
@@ -178,7 +281,7 @@ export function AccountSyncDialog() {
     return () => {
       cancelled = true;
     };
-  }, [open, apiConfigured, refreshSummary]);
+  }, [open, useAuth0, useLegacyApi, refreshSummary, fetchAuth0Me]);
 
   async function handleExportLocalBackup() {
     setErrorMessage(null);
@@ -194,9 +297,204 @@ export function AccountSyncDialog() {
     }
   }
 
+  async function handleD1Sync() {
+    if (!useAuth0 || !auth0User || syncing) return;
+    setSyncing(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    try {
+      const [localWorkspaces, localSnapshots, localNotes, localFsrs] =
+        await Promise.all([
+          listAllWorkspaces(),
+          listAllSnapshots(),
+          listAllNotes(),
+          listAllFsrsCards(),
+        ]);
+
+      const localWsMap = new Map(
+        localWorkspaces.map((ws) => [ws.exerciseId, ws])
+      );
+      const localNoteMap = new Map(
+        localNotes.map((note) => [note.exerciseId, note])
+      );
+      const localFsrsMap = new Map(
+        localFsrs.map((card) => [card.quizItemId, card])
+      );
+
+      const response = await fetch("/api/sync", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          workspaces: localWorkspaces,
+          snapshots: localSnapshots.map((snap) => ({
+            serverId: snap.serverId,
+            exerciseId: snap.exerciseId,
+            name: snap.name,
+            files: snap.files,
+            createdAt: snap.createdAt,
+          })),
+          notes: localNotes,
+          fsrsCards: localFsrs,
+        }),
+      });
+
+      const payload = (await response.json().catch(() => null)) as
+        | (D1SyncResponse & { error?: string })
+        | null;
+
+      if (!response.ok || !payload || !payload.ok) {
+        const code = payload?.error;
+        if (response.status === 503 || code === "d1_unconfigured") {
+          throw new Error(
+            "Cloudflare D1 is not configured on this deployment. Local IndexedDB remains intact."
+          );
+        }
+        if (response.status === 401) {
+          setAuth0User(null);
+          throw new Error("Session expired. Please sign in again to sync.");
+        }
+        if (response.status === 429) {
+          throw new Error("Sync rate limit reached. Please wait a minute and retry.");
+        }
+        throw new Error(
+          code ? `Sync failed (${code}).` : `Sync failed with HTTP ${response.status}.`
+        );
+      }
+
+      let pulledItems = 0;
+
+      for (const rw of payload.workspaces ?? []) {
+        const existing = localWsMap.get(rw.exerciseId);
+        await upsertSyncedWorkspace(rw);
+        if (!existing || rw.updatedAt > existing.updatedAt) {
+          pulledItems += 1;
+        }
+      }
+
+      for (const rs of payload.snapshots ?? []) {
+        const matchedLocal = localSnapshots.find(
+          (item) =>
+            (rs.serverId && item.serverId === rs.serverId) ||
+            (item.exerciseId === rs.exerciseId &&
+              item.name === rs.name &&
+              item.createdAt === rs.createdAt)
+        );
+        if (matchedLocal && matchedLocal.id !== undefined) {
+          if (rs.serverId && !matchedLocal.serverId) {
+            await markSnapshotSynced(matchedLocal.id, rs.serverId);
+          }
+        } else {
+          pulledItems += 1;
+        }
+        await upsertSyncedSnapshot({
+          serverId: rs.serverId,
+          exerciseId: rs.exerciseId,
+          name: rs.name,
+          files: rs.files,
+          createdAt: rs.createdAt,
+        });
+      }
+
+      for (const rn of payload.notes ?? []) {
+        const existing = localNoteMap.get(rn.exerciseId);
+        await upsertSyncedNote(rn);
+        if (!existing || rn.updatedAt > existing.updatedAt) {
+          pulledItems += 1;
+        }
+      }
+
+      const remoteCards = payload.fsrsCards ?? [];
+      if (remoteCards.length > 0) {
+        await upsertSyncedFsrsCards(remoteCards);
+        for (const rc of remoteCards) {
+          const existing = localFsrsMap.get(rc.quizItemId);
+          if (!existing || rc.updatedAt > existing.updatedAt) {
+            pulledItems += 1;
+          }
+        }
+      }
+
+      await refreshSummary();
+      setSyncReport({
+        pushedItems: payload.pushedCount,
+        pulledItems,
+        conflicts: payload.conflicts,
+        completedAt: new Date().toLocaleTimeString(),
+      });
+      setStatusMessage("Local IndexedDB reconciled with Cloudflare D1.");
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Sync failed before completing. Local data remains intact."
+      );
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  async function handleExportD1CloudJson() {
+    if (!useAuth0 || !auth0User) return;
+    setErrorMessage(null);
+    try {
+      const response = await fetch("/api/sync", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | Record<string, unknown>
+        | null;
+      if (!response.ok || !payload) {
+        const code =
+          payload && typeof payload.error === "string" ? payload.error : null;
+        if (response.status === 503 || code === "d1_unconfigured") {
+          throw new Error("Cloudflare D1 is not configured on this deployment.");
+        }
+        throw new Error(
+          code ? `Export failed (${code}).` : "Failed to export cloud JSON."
+        );
+      }
+      const dateStr = new Date().toISOString().slice(0, 10);
+      triggerJsonDownload(
+        `shipmap-cloud-backup-${dateStr}.json`,
+        JSON.stringify(payload, null, 2)
+      );
+      setStatusMessage("Cloud D1 backup JSON downloaded.");
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to export cloud JSON."
+      );
+    }
+  }
+
+  async function handleAuth0SignOut() {
+    setErrorMessage(null);
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      if (!response.ok) {
+        throw new Error("Sign out failed.");
+      }
+      setAuth0User(null);
+      setSyncReport(null);
+      setStatusMessage("Signed out. Local IndexedDB data remains available.");
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Sign out failed."
+      );
+    }
+  }
+
   async function handleAuthSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!apiConfigured || submitting) return;
+    if (!useLegacyApi || submitting) return;
     setErrorMessage(null);
     setStatusMessage(null);
     setSubmitting(true);
@@ -226,7 +524,7 @@ export function AccountSyncDialog() {
   }
 
   async function handleSyncLocalProgress() {
-    if (!apiConfigured || !user || syncing) return;
+    if (!useLegacyApi || !user || syncing) return;
     setSyncing(true);
     setErrorMessage(null);
     setStatusMessage(null);
@@ -259,7 +557,6 @@ export function AccountSyncDialog() {
       );
       const workspaceExerciseIds = new Set<string>();
 
-      // 1. Push local Workspaces (LWW)
       for (const ws of localWorkspaces) {
         workspaceExerciseIds.add(ws.exerciseId);
         const res = await putWorkspaceRemote(ws.exerciseId, {
@@ -284,7 +581,6 @@ export function AccountSyncDialog() {
         }
       }
 
-      // 2. Push local Snapshots (preserve created_at & serverId idempotency)
       for (const snap of localSnapshots) {
         workspaceExerciseIds.add(snap.exerciseId);
         if (!snap.serverId) {
@@ -302,7 +598,6 @@ export function AccountSyncDialog() {
         }
       }
 
-      // 3. Push local Notes (LWW)
       for (const note of localNotes) {
         const res = await putNoteRemote(note.exerciseId, {
           project_id: note.projectId,
@@ -326,7 +621,6 @@ export function AccountSyncDialog() {
         }
       }
 
-      // 4. Push local Runtime Progress (bidirectional mapping + LWW)
       for (const rt of localRuntime) {
         const hasActivity =
           rt.checkedRubricIndices.length > 0 ||
@@ -341,7 +635,6 @@ export function AccountSyncDialog() {
         if (res.conflict) conflicts += 1;
       }
 
-      // 5. Push local FSRS Cards (bulk LWW)
       const fsrsRes = await syncFsrsCardsRemote(localFsrs);
       pushedItems += fsrsRes.applied_count;
       conflicts += fsrsRes.conflict_count;
@@ -349,9 +642,6 @@ export function AccountSyncDialog() {
         await upsertSyncedFsrsCards(fsrsRes.cards.map(apiFsrsCardToLocal));
       }
 
-      // 6. Pull full remote account state via GET /api/v1/auth/export so fresh
-      //    browsers / devices receive all remote-only workspaces, snapshots,
-      //    notes, progress, and non-due FSRS cards.
       const remoteExport = await exportAccountJson();
 
       for (const rw of remoteExport.workspaces ?? []) {
@@ -508,6 +798,12 @@ export function AccountSyncDialog() {
         )}`
       : null;
 
+  const triggerLabel = auth0User
+    ? auth0User.name ?? auth0User.email ?? "Signed In"
+    : user
+      ? `@${user.username}`
+      : "Account";
+
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
@@ -518,8 +814,8 @@ export function AccountSyncDialog() {
           className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-hairline bg-surface px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
         >
           <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span className="hidden sm:inline">
-            {user ? `@${user.username}` : "Account"}
+          <span className="hidden max-w-[140px] truncate sm:inline">
+            {triggerLabel}
           </span>
         </button>
       </Dialog.Trigger>
@@ -649,7 +945,7 @@ export function AccountSyncDialog() {
             </section>
 
             {/* Section 2: Cloud Sync & Auth */}
-            {!apiConfigured ? (
+            {!useAuth0 && !useLegacyApi ? (
               <section
                 data-testid="no-cloud-api-notice"
                 aria-label="Cloud API status"
@@ -677,6 +973,143 @@ export function AccountSyncDialog() {
                 />
                 <span>Checking session...</span>
               </div>
+            ) : useAuth0 ? (
+              auth0User ? (
+                <section
+                  data-testid="account-signed-in-panel"
+                  aria-label="Signed-in Auth0 account controls"
+                  className="space-y-3 rounded-[8px] border border-hairline bg-canvas p-3.5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                        Connected Account (Auth0)
+                      </div>
+                      <div className="mt-0.5 truncate text-sm font-semibold text-ink">
+                        {auth0User.name ?? auth0User.email ?? auth0User.sub}
+                      </div>
+                      {auth0User.email ? (
+                        <div className="truncate font-mono text-[11px] text-ink-secondary">
+                          {auth0User.email}
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="rounded-[4px] border border-hairline bg-surface px-2 py-0.5 font-mono text-[10px] uppercase text-ink-secondary">
+                        {auth0User.role}
+                      </span>
+                      <span className="rounded-[4px] border border-pass/40 bg-surface px-2 py-0.5 font-mono text-[10px] text-pass">
+                        Auth0 Active
+                      </span>
+                    </div>
+                  </div>
+
+                  {auth0User.role === "admin" ? (
+                    <Link
+                      href="/admin"
+                      onClick={() => setOpen(false)}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle"
+                    >
+                      <Shield className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                      <span>Open Curriculum Admin CMS</span>
+                    </Link>
+                  ) : null}
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      data-testid="sync-local-cloud-d1-btn"
+                      disabled={syncing}
+                      onClick={() => void handleD1Sync()}
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[6px] border border-accent bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-60"
+                    >
+                      {syncing ? (
+                        <Loader2
+                          className="h-3.5 w-3.5 animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span>
+                        {syncing ? "Syncing..." : "Sync Local ↔ Cloud (D1)"}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="export-cloud-json-btn"
+                      onClick={() => void handleExportD1CloudJson()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-[6px] border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Export Cloud JSON</span>
+                    </button>
+                  </div>
+
+                  {syncReport ? (
+                    <div
+                      data-testid="sync-report-summary"
+                      className="rounded-[6px] border border-hairline bg-surface p-2.5 font-mono text-[11px] tabular-nums text-ink-secondary"
+                    >
+                      Synced at {syncReport.completedAt} · Pushed{" "}
+                      {syncReport.pushedItems} · Pulled{" "}
+                      {syncReport.pulledItems} · LWW Conflicts{" "}
+                      {syncReport.conflicts}
+                    </div>
+                  ) : null}
+
+                  <div className="flex items-center justify-between border-t border-hairline pt-2.5">
+                    <button
+                      type="button"
+                      data-testid="sign-out-btn"
+                      onClick={() => void handleAuth0SignOut()}
+                      className="inline-flex items-center gap-1.5 rounded-[6px] border border-hairline bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary hover:border-border-strong hover:text-ink"
+                    >
+                      <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                </section>
+              ) : (
+                <section
+                  data-testid="account-auth0-signin-panel"
+                  aria-label="Auth0 sign in options"
+                  className="space-y-3 rounded-[8px] border border-hairline bg-canvas p-3.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                      <Cloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Cloud Sync (Auth0 + D1)</span>
+                    </div>
+                    <span className="rounded-[4px] border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                      Optional
+                    </span>
+                  </div>
+                  <p className="leading-relaxed text-ink-secondary">
+                    Sign in to synchronize workspaces, snapshots, notes, and
+                    FSRS review cards across devices via Cloudflare D1.
+                  </p>
+                  <div className="space-y-2">
+                    <a
+                      href="/api/auth/login?connection=google-oauth2"
+                      data-testid="auth0-google-signin-link"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] border border-accent bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover"
+                    >
+                      <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Continue with Google (Auth0)</span>
+                    </a>
+                    <a
+                      href="/api/auth/login"
+                      data-testid="auth0-signin-link"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-border-strong hover:bg-subtle"
+                    >
+                      <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Sign In with Auth0</span>
+                    </a>
+                  </div>
+                </section>
+              )
             ) : user ? (
               <section
                 data-testid="account-signed-in-panel"

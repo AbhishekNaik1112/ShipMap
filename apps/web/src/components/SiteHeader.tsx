@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isAuth0Configured } from "@/lib/auth0";
 import { AccountSyncDialog } from "./AccountSyncDialog";
 import { CommandSearch } from "./CommandSearch";
 import { ShipMapLogo } from "./ShipMapLogo";
@@ -11,6 +12,8 @@ interface SiteHeaderProps {
 }
 
 export function SiteHeader({ searchEntries }: SiteHeaderProps) {
+  const auth0Configured = isAuth0Configured();
+
   return (
     <header
       data-site-header
@@ -30,7 +33,7 @@ export function SiteHeader({ searchEntries }: SiteHeaderProps) {
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <CommandSearch entries={searchEntries} />
-          <AccountSyncDialog />
+          <AccountSyncDialog auth0Configured={auth0Configured} />
           <ThemeToggle />
         </div>
       </div>
