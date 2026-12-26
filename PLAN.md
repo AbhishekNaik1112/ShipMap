@@ -1,8 +1,9 @@
 # ShipMap — Delivery Plan
 
-**Current Execution Target:** **Phase 2 Complete** (Focus Studio & Tier 1 WASM IDE — stopping for user review before Phase 3).
+**Current Execution Target:** **Phase 3 Complete** (FastAPI Backend, Auth, Guest-to-Account Sync, FSRS Daily Review & Discussions — stopping for user review before Phase 4).
 **Phase 1:** **Complete** (`main` at `06a4d65`, live on Vercel).
-**Phases 3–4:** Planned roadmap — **pending user review** after Phase 2 verification.
+**Phase 2:** **Complete** (`main` at `da1f169`, live on Vercel).
+**Phase 4:** Planned roadmap — **pending user review** after Phase 3 verification.
 
 ---
 
@@ -30,7 +31,7 @@
 
 ---
 
-## Phase 2: Focus Studio & Tier 1 WASM IDE (Complete — Pending Final Review)
+## Phase 2: Focus Studio & Tier 1 WASM IDE (Complete — `main` @ `da1f169`)
 
 ### Milestone 1 (M1): Platform, Dependencies, Content Loader & Routes
 - Added Phase 2 dependencies (`react-resizable-panels`, CodeMirror 6 + language modes + `@codemirror/merge` + `@replit/codemirror-vim`, `dexie`, `@electric-sql/pglite`, `@webcontainer/api`, `react-pdf`, `pdfjs-dist`) with clean React 19 / npm 10 & 11 lockfile compatibility.
@@ -61,10 +62,29 @@
 
 ---
 
-## Phase 3: FastAPI Backend, Auth & FSRS Daily Review (Pending User Review)
-- Full FastAPI + PostgreSQL 16 + Redis implementation in `apps/api/`.
-- Minimal privacy-first auth (username/password Argon2id + GitHub OAuth) with seamless guest-to-account LWW workspace sync.
-- FSRS spaced-repetition Daily Review (`/review`), Tier 2 rate-limited sandbox proxy, and gated exercise discussions.
+## Phase 3: FastAPI Backend, Auth, Guest-to-Account Sync, FSRS Daily Review & Discussions (Complete — Pending Final Review)
+
+### Milestone 1 (M1): FastAPI Backend, 8-Table Schema & REST API (`apps/api/`)
+- Implemented the FastAPI backend (`Python 3.11+`, async SQLAlchemy 2.0, Pydantic v2, PostgreSQL 16 via `asyncpg` with `aiosqlite` zero-config local dev/testing, `redis>=5.0` with async-safe in-memory fallback when `REDIS_URL` is unset, Argon2id password hashing via `argon2-cffi`).
+- Authored async Alembic initial migration (`apps/api/alembic/versions/0001_initial_schema.py`) and cross-dialect models for the 8-table schema: `users`, `user_progress`, `user_workspaces`, `code_snapshots`, `user_notes`, `fsrs_review_cards`, `cli_submissions`, and `discussions`.
+- Implemented `/api/v1` endpoints:
+  - Health (`GET /api/v1/health`) and curriculum endpoints (`GET /api/v1/tracks`, `GET /api/v1/tracks/{slug}`, `GET /api/v1/exercises/{slug:path}`).
+  - Minimal privacy-first auth (`POST /api/v1/auth/register`, `login`, `logout`, `GET /api/v1/auth/me`, full JSON `GET /api/v1/auth/export`, 1-click cascading `DELETE /api/v1/auth/account`) with signed `HttpOnly` `SameSite=Lax` session cookies, plus config-driven GitHub OAuth hooks (`/api/v1/auth/github/status`, `login`, `callback`).
+  - LWW workspace & progress sync (`GET/PUT /api/v1/me/workspaces/{exercise_id}`, `GET/POST/DELETE .../snapshots`, `GET /api/v1/me/progress`, `GET/PUT /api/v1/me/progress/{exercise_id}`).
+  - Markdown notes (`GET/PUT /api/v1/me/notes/{exercise_id}`, `GET /api/v1/me/notes/search?q=...`) with automatic `[[project-slug]]` link extraction into `linked_projects_array`.
+  - Deterministic FSRS-4.5 review queue & sync (`GET /api/v1/me/review/queue`, `POST /api/v1/me/review/sync`, `PUT/POST /api/v1/me/review/{quiz_item_id}`).
+  - Tier 2 stateless sandbox execution proxy (`POST /api/v1/execute/run` with 20 runs/min sliding-window rate limiting and structured `503` when `SANDBOX_URL` is unset), HMAC-SHA256 `shipmap-cli` receipt ingestion (`POST /api/v1/cli/verify`), and gated exercise discussions/upvotes (`GET/POST /api/v1/exercises/{slug}/discussions`, `POST /api/v1/discussions/{id}/upvote`).
+
+### Milestone 2 (M2): FSRS Daily Review, Guest-to-Account Sync & Studio Discussions (`apps/web/`)
+- Implemented deterministic TypeScript FSRS-4.5 scheduler (`apps/web/src/lib/fsrs.ts`) matching backend math and extended Dexie (`studio-db.ts` `version(2)`) with `fsrsCards` and `localDiscussions` stores.
+- Built `/review` (`DailyReviewWorkbench.tsx`, `R1 Utility` register) and added `Review` link to `SiteNavLinks.tsx`: SSG delivery of all 24 concepts × 3 quiz items (`72` cards), `Space` answer reveal + `1`–`4` recall rating shortcuts with predicted next intervals, offline Dexie persistence, and cloud sync when signed in.
+- Built `AccountSyncDialog.tsx` in `SiteHeader.tsx`: always-available Local-First IndexedDB summary + 1-click JSON export backup, zero network requests when `NEXT_PUBLIC_API_URL` is unset, and Sign In / Register / GitHub OAuth / LWW Sync / Export / Sign Out / Delete Account controls when an API URL is configured.
+- Added `Discussion` tab (`DiscussionTab.tsx`) to Studio `LeftSpecPane.tsx` supporting Q&A threads, spoiler-gated `"Show Your Implementation"` showcase toggle, and upvotes (Dexie `localDiscussions` offline or synced to `/api/v1` when signed in), plus best-effort Studio progress sync (`StudioWorkbench.tsx`).
+
+### Milestone 3 (M3): CI, Browser Verification & Documentation
+- Updated `.github/workflows/ci.yml` to install `apps/api[test]` and run `pytest tests/test_api.py` alongside token, contrast, content, export, studio, web build, SARIF, and Playwright gates.
+- Extended `scripts/verify_browser.py` and `tests/test_browser.py` to audit `/review` across all 4 viewports (`375px`, `768px`, `1024px`, `1440px`) and light/dark themes, plus interactive checks for `/review` (`Space` + `1`–`4` persistence), Studio `Discussion` tab, and `Account` dialog backup export.
+- Added comprehensive FastAPI backend tests (`tests/test_api.py`) and updated `PLAN.md` and `README.md`.
 
 ## Phase 4: Tier 3 `shipmap-cli` & Full 10-Track Expansion (Pending User Review)
 - Full `packages/cli/` (`shipmap-cli`) for Docker, Playwright, k6, and local LLM eval harnesses with signed verification receipts.

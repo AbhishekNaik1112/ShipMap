@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Playwright browser & HTTP verification suite for ShipMap Phase 1 & Phase 2."""
+"""Playwright browser & HTTP verification suite for ShipMap Phase 1, Phase 2 & Phase 3."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import signal
@@ -48,6 +49,7 @@ AUDIT_ROUTES: tuple[str, ...] = (
     "/tracks/00-foundation/cli-http-task-runner",
     "/docs",
     "/docs/projects/grounded-hybrid-rag",
+    "/review",
     "/studio",
     "/studio/cli-http-task-runner/01-atomic-task-store",
     "/studio/sql-expense-ledger/01-normalized-ledger-schema",
@@ -724,6 +726,384 @@ def audit_interactive_explorer(browser: Browser, base_url: str, failures: list[C
     return checks_run
 
 
+def audit_daily_review(browser: Browser, base_url: str, failures: list[CheckFailure]) -> int:
+    checks_run = 0
+    vp_label = "1440x900"
+    context = browser.new_context(
+        viewport={"width": 1440, "height": 900},
+        color_scheme="dark",
+    )
+    context.add_init_script("window.localStorage.setItem('shipmap-theme', 'dark');")
+    page = context.new_page()
+    console_errors: list[str] = []
+    page_errors: list[str] = []
+    bad_responses: list[str] = []
+    attach_error_listeners(page, console_errors, page_errors, bad_responses)
+
+    try:
+        checks_run += 1
+        resp = page.goto(f"{base_url}/review", wait_until="load", timeout=20000)
+        if resp is None or resp.status >= 400:
+            failures.append(
+                CheckFailure(
+                    "DailyReview",
+                    "/review",
+                    vp_label,
+                    "dark",
+                    f"HTTP status {resp.status if resp else 'None'}",
+                )
+            )
+            return checks_run
+
+        total_el = page.locator("[data-testid='review-total-count']")
+        total_el.wait_for(state="visible", timeout=10000)
+        if total_el.inner_text().strip() != "72":
+            failures.append(
+                CheckFailure(
+                    "DailyReview",
+                    "/review",
+                    vp_label,
+                    "dark",
+                    f"Expected 72 total review cards, got {total_el.inner_text().strip()!r}",
+                )
+            )
+
+        mode_badge = page.locator("[data-testid='review-sync-mode-badge']").inner_text().strip()
+        if mode_badge != "Guest Offline Mode":
+            failures.append(
+                CheckFailure(
+                    "DailyReview",
+                    "/review",
+                    vp_label,
+                    "dark",
+                    f"Expected Guest Offline Mode badge, got {mode_badge!r}",
+                )
+            )
+
+        # Verify concept filter scopes down to 3 cards and restores 72
+        checks_run += 1
+        concept_select = page.locator("[data-testid='review-concept-filter']")
+        option_values = concept_select.locator("option").evaluate_all(
+            "opts => opts.map(o => o.value)"
+        )
+        first_concept = next((v for v in option_values if v != "all"), None)
+        if not first_concept:
+            failures.append(
+                CheckFailure("DailyReview", "/review", vp_label, "dark", "No concept options found in filter")
+            )
+        else:
+            concept_select.select_option(first_concept)
+            if total_el.inner_text().strip() != "3":
+                failures.append(
+                    CheckFailure(
+                        "DailyReview",
+                        "/review",
+                        vp_label,
+                        "dark",
+                        f"Expected 3 cards for single concept {first_concept!r}, got {total_el.inner_text().strip()!r}",
+                    )
+                )
+            concept_select.select_option("all")
+            if total_el.inner_text().strip() != "72":
+                failures.append(
+                    CheckFailure(
+                        "DailyReview",
+                        "/review",
+                        vp_label,
+                        "dark",
+                        f"Expected 72 cards after resetting filter, got {total_el.inner_text().strip()!r}",
+                    )
+                )
+
+        # Space reveals answer panel, '3' rates Good and persists in IndexedDB across reload
+        checks_run += 1
+        answer_panel = page.locator("[data-testid='review-answer-panel']")
+        if answer_panel.count() != 0:
+            failures.append(
+                CheckFailure("DailyReview", "/review", vp_label, "dark", "Answer panel should start hidden")
+            )
+
+        page.locator("[data-testid='review-question']").click()
+        page.keyboard.press("Space")
+        answer_panel.wait_for(state="visible", timeout=5000)
+        answer_text = answer_panel.inner_text()
+        for expected_heading in ("EXPECTED ANSWER", "EXPLANATION", "Common Misconception"):
+            if expected_heading.lower() not in answer_text.lower():
+                failures.append(
+                    CheckFailure(
+                        "DailyReview",
+                        "/review",
+                        vp_label,
+                        "dark",
+                        f"Revealed answer panel missing {expected_heading!r}",
+                    )
+                )
+
+        page.keyboard.press("3")
+        reviewed_el = page.locator("[data-testid='review-reviewed-count']")
+        new_el = page.locator("[data-testid='review-new-count']")
+        page.wait_for_function(
+            "() => document.querySelector('[data-testid=\"review-reviewed-count\"]')?.textContent?.trim() === '1'",
+            timeout=5000,
+        )
+        if new_el.inner_text().strip() != "71":
+            failures.append(
+                CheckFailure(
+                    "DailyReview",
+                    "/review",
+                    vp_label,
+                    "dark",
+                    f"Expected new count '71' after rating 1 card, got {new_el.inner_text().strip()!r}",
+                )
+            )
+
+        page.wait_for_timeout(300)
+        page.reload(wait_until="load", timeout=20000)
+        total_el.wait_for(state="visible", timeout=10000)
+        page.wait_for_function(
+            "() => document.querySelector('[data-testid=\"review-reviewed-count\"]')?.textContent?.trim() === '1'",
+            timeout=5000,
+        )
+        if reviewed_el.inner_text().strip() != "1" or new_el.inner_text().strip() != "71":
+            failures.append(
+                CheckFailure(
+                    "DailyReviewPersistence",
+                    "/review",
+                    vp_label,
+                    "dark",
+                    f"Expected persisted reviewed=1/new=71 after reload, got reviewed={reviewed_el.inner_text().strip()!r}, new={new_el.inner_text().strip()!r}",
+                )
+            )
+
+        if console_errors or page_errors or bad_responses:
+            failures.append(
+                CheckFailure(
+                    "DailyReviewErrors",
+                    "/review",
+                    vp_label,
+                    "dark",
+                    f"console={console_errors} page={page_errors} http={bad_responses}",
+                )
+            )
+    finally:
+        page.close()
+        context.close()
+
+    return checks_run
+
+
+def audit_studio_discussion(browser: Browser, base_url: str, failures: list[CheckFailure]) -> int:
+    checks_run = 0
+    route = "/studio/cli-http-task-runner/01-atomic-task-store"
+    vp_label = "1440x900"
+    context = browser.new_context(
+        viewport={"width": 1440, "height": 900},
+        color_scheme="light",
+    )
+    context.add_init_script("window.localStorage.setItem('shipmap-theme', 'light');")
+    page = context.new_page()
+    console_errors: list[str] = []
+    page_errors: list[str] = []
+    bad_responses: list[str] = []
+    attach_error_listeners(page, console_errors, page_errors, bad_responses)
+
+    try:
+        checks_run += 1
+        resp = page.goto(f"{base_url}{route}", wait_until="load", timeout=20000)
+        if resp is None or resp.status >= 400:
+            failures.append(
+                CheckFailure("Discussion", route, vp_label, "light", f"HTTP {resp.status if resp else 'None'}")
+            )
+            return checks_run
+
+        discussion_tab = page.locator("#studio-left-tab-discussion")
+        discussion_tab.wait_for(state="visible", timeout=10000)
+        discussion_tab.click()
+        if discussion_tab.get_attribute("aria-selected") != "true":
+            failures.append(
+                CheckFailure("Discussion", route, vp_label, "light", "Discussion tab did not set aria-selected='true'")
+            )
+
+        storage_badge = page.locator("[data-testid='discussion-storage-badge']").inner_text().strip()
+        if storage_badge != "Offline Local":
+            failures.append(
+                CheckFailure("Discussion", route, vp_label, "light", f"Expected 'Offline Local' badge, got {storage_badge!r}")
+            )
+
+        # Showcase gate toggle starts collapsed
+        checks_run += 1
+        showcase_toggle = page.locator("[data-testid='discussion-showcase-toggle']")
+        if showcase_toggle.get_attribute("aria-expanded") != "false":
+            failures.append(
+                CheckFailure("Discussion", route, vp_label, "light", "Showcase toggle should start aria-expanded='false'")
+            )
+        showcase_toggle.click()
+        if showcase_toggle.get_attribute("aria-expanded") != "true":
+            failures.append(
+                CheckFailure("Discussion", route, vp_label, "light", "Showcase toggle did not expand")
+            )
+        page.locator("[data-testid='discussion-showcase-list']").wait_for(state="visible", timeout=5000)
+        showcase_toggle.click()
+        if showcase_toggle.get_attribute("aria-expanded") != "false":
+            failures.append(
+                CheckFailure("Discussion", route, vp_label, "light", "Showcase toggle did not collapse")
+            )
+
+        # Post Q&A thread + upvote + post Solution Showcase + reload persistence
+        checks_run += 1
+        qa_title = "Atomic replace across directories"
+        qa_body = "Keep temp file in target directory so os.replace stays atomic."
+        page.locator("[data-testid='discussion-title-input']").fill(qa_title)
+        page.locator("[data-testid='discussion-body-input']").fill(qa_body)
+        page.locator("[data-testid='discussion-submit-btn']").click()
+
+        qa_list = page.locator("[data-testid='discussion-qa-list']")
+        qa_list.wait_for(state="visible", timeout=5000)
+        if qa_title not in qa_list.inner_text():
+            failures.append(
+                CheckFailure("Discussion", route, vp_label, "light", "Posted Q&A title missing from list")
+            )
+
+        upvote_btn = qa_list.locator("[data-testid='discussion-upvote-btn']").first
+        upvote_btn.click()
+        page.wait_for_function(
+            "() => document.querySelector('[data-testid=\"discussion-qa-list\"] [data-testid=\"discussion-upvote-btn\"]')?.getAttribute('aria-pressed') === 'true'",
+            timeout=5000,
+        )
+        if upvote_btn.inner_text().strip() != "1":
+            failures.append(
+                CheckFailure("Discussion", route, vp_label, "light", f"Expected upvote count '1', got {upvote_btn.inner_text().strip()!r}")
+            )
+
+        showcase_title = "Tempfile + fsync + os.replace"
+        showcase_body = "Uses NamedTemporaryFile(dir=target.parent, delete=False)."
+        page.locator("[data-testid='discussion-title-input']").fill(showcase_title)
+        page.locator("[data-testid='discussion-body-input']").fill(showcase_body)
+        page.locator("[data-testid='discussion-showcase-checkbox']").check()
+        page.locator("[data-testid='discussion-submit-btn']").click()
+
+        showcase_list = page.locator("[data-testid='discussion-showcase-list']")
+        showcase_list.wait_for(state="visible", timeout=5000)
+        if showcase_title not in showcase_list.inner_text():
+            failures.append(
+                CheckFailure("Discussion", route, vp_label, "light", "Posted Solution Showcase missing from expanded list")
+            )
+
+        page.wait_for_timeout(300)
+        page.reload(wait_until="load", timeout=20000)
+        page.locator("#studio-left-tab-discussion").click()
+        qa_list.wait_for(state="visible", timeout=5000)
+        if qa_title not in qa_list.inner_text():
+            failures.append(
+                CheckFailure("DiscussionPersistence", route, vp_label, "light", "Q&A post did not persist across reload")
+            )
+        persisted_upvote = qa_list.locator("[data-testid='discussion-upvote-btn']").first
+        if persisted_upvote.get_attribute("aria-pressed") != "true" or persisted_upvote.inner_text().strip() != "1":
+            failures.append(
+                CheckFailure("DiscussionPersistence", route, vp_label, "light", "Q&A upvote did not persist across reload")
+            )
+
+        showcase_toggle.click()
+        showcase_list.wait_for(state="visible", timeout=5000)
+        if showcase_title not in showcase_list.inner_text():
+            failures.append(
+                CheckFailure("DiscussionPersistence", route, vp_label, "light", "Solution Showcase did not persist across reload")
+            )
+
+        if console_errors or page_errors or bad_responses:
+            failures.append(
+                CheckFailure(
+                    "DiscussionErrors",
+                    route,
+                    vp_label,
+                    "light",
+                    f"console={console_errors} page={page_errors} http={bad_responses}",
+                )
+            )
+    finally:
+        page.close()
+        context.close()
+
+    return checks_run
+
+
+def audit_account_dialog(browser: Browser, base_url: str, failures: list[CheckFailure]) -> int:
+    checks_run = 0
+    for width, height in ((1440, 900), (375, 812)):
+        vp_label = f"{width}x{height}"
+        context = browser.new_context(
+            viewport={"width": width, "height": height},
+            color_scheme="dark",
+            accept_downloads=True,
+        )
+        context.add_init_script("window.localStorage.setItem('shipmap-theme', 'dark');")
+        page = context.new_page()
+        console_errors: list[str] = []
+        page_errors: list[str] = []
+        bad_responses: list[str] = []
+        attach_error_listeners(page, console_errors, page_errors, bad_responses)
+
+        try:
+            checks_run += 1
+            resp = page.goto(f"{base_url}/", wait_until="load", timeout=20000)
+            if resp is None or resp.status >= 400:
+                failures.append(
+                    CheckFailure("AccountDialog", "/", vp_label, "dark", f"HTTP {resp.status if resp else 'None'}")
+                )
+                continue
+
+            trigger = page.locator("[data-testid='account-dialog-trigger']")
+            trigger.wait_for(state="visible", timeout=10000)
+            trigger.click()
+
+            dialog = page.locator("[data-testid='account-sync-dialog']")
+            dialog.wait_for(state="visible", timeout=5000)
+            dialog.locator("[data-testid='local-data-summary']").wait_for(state="visible", timeout=5000)
+            dialog.locator("[data-testid='no-cloud-api-notice']").wait_for(state="visible", timeout=5000)
+
+            export_btn = dialog.locator("[data-testid='export-local-backup-btn']")
+            export_btn.wait_for(state="visible", timeout=5000)
+            with page.expect_download(timeout=5000) as dl_info:
+                export_btn.click()
+            download = dl_info.value
+            if not (download.suggested_filename.startswith("shipmap-local-backup-") and download.suggested_filename.endswith(".json")):
+                failures.append(
+                    CheckFailure(
+                        "AccountDialog",
+                        "/",
+                        vp_label,
+                        "dark",
+                        f"Unexpected backup filename {download.suggested_filename!r}",
+                    )
+                )
+            dl_path = download.path()
+            if dl_path:
+                payload = json.loads(Path(dl_path).read_text(encoding="utf-8"))
+                if "schema_version" not in payload or "workspaces" not in payload or "fsrs_cards" not in payload:
+                    failures.append(
+                        CheckFailure("AccountDialog", "/", vp_label, "dark", "Exported backup JSON missing expected keys")
+                    )
+
+            dialog.locator("button[aria-label='Close account dialog']").click()
+            dialog.wait_for(state="hidden", timeout=5000)
+
+            if console_errors or page_errors or bad_responses:
+                failures.append(
+                    CheckFailure(
+                        "AccountDialogErrors",
+                        "/",
+                        vp_label,
+                        "dark",
+                        f"console={console_errors} page={page_errors} http={bad_responses}",
+                    )
+                )
+        finally:
+            page.close()
+            context.close()
+
+    return checks_run
+
+
 def audit_pure_docs_no_js(browser: Browser, base_url: str, failures: list[CheckFailure]) -> int:
     checks_run = 0
     for width, height in NOJS_VIEWPORTS:
@@ -856,6 +1236,9 @@ def run_all_checks(base_url: str) -> tuple[bool, dict[str, int], list[CheckFailu
         try:
             responsive_checks = audit_responsive_routes(browser, base_url, failures)
             explorer_checks = audit_interactive_explorer(browser, base_url, failures)
+            review_checks = audit_daily_review(browser, base_url, failures)
+            discussion_checks = audit_studio_discussion(browser, base_url, failures)
+            account_dialog_checks = audit_account_dialog(browser, base_url, failures)
             nojs_checks = audit_pure_docs_no_js(browser, base_url, failures)
         finally:
             browser.close()
@@ -864,6 +1247,9 @@ def run_all_checks(base_url: str) -> tuple[bool, dict[str, int], list[CheckFailu
         "coop_coep_routes": coop_coep_count,
         "responsive_matrix_checks": responsive_checks,
         "explorer_checks": explorer_checks,
+        "review_checks": review_checks,
+        "discussion_checks": discussion_checks,
+        "account_dialog_checks": account_dialog_checks,
         "nojs_docs_checks": nojs_checks,
     }
     return len(failures) == 0, stats, failures
@@ -917,6 +1303,9 @@ def main(argv: Iterable[str] | None = None) -> int:
             f"responsive_matrix={stats['responsive_matrix_checks']} checks "
             f"({len(THEMES)} themes x {len(VIEWPORTS)} viewports x {len(AUDIT_ROUTES)} routes), "
             f"explorer_interactive={stats['explorer_checks']} suites, "
+            f"daily_review={stats['review_checks']} checks, "
+            f"studio_discussion={stats['discussion_checks']} checks, "
+            f"account_dialog={stats['account_dialog_checks']} checks, "
             f"nojs_docs={stats['nojs_docs_checks']} checks."
         )
         return 0

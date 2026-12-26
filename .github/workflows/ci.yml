@@ -1,4 +1,4 @@
-name: ShipMap Phase 1 CI
+name: ShipMap CI
 
 on:
   push:
@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  phase1-gates:
-    name: Phase 1 Verification Gates
+  verification-gates:
+    name: Verification Gates (Phase 1-3)
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -37,6 +37,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install "pydantic>=2,<3" "pyyaml>=6,<7" pytest playwright
+          pip install -e "apps/api[test]"
           python -m playwright install --with-deps chromium
 
       - name: Install Node dependencies
@@ -56,8 +57,8 @@ jobs:
       - name: "Gate 4: Build and verify deterministic ZIP exports"
         run: python scripts/export_content.py --verify
 
-      - name: "Gate 5: Run Python unit & content tests"
-        run: pytest tests/test_tokens.py tests/test_content.py tests/test_exports.py
+      - name: "Gate 5: Run Python unit, content, studio & FastAPI tests"
+        run: pytest tests/test_tokens.py tests/test_content.py tests/test_exports.py tests/test_studio_content.py tests/test_api.py
 
       - name: "Gate 6: Typecheck web app"
         run: npm --prefix apps/web run typecheck

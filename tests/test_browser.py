@@ -1,8 +1,9 @@
-"""Black-box Playwright & HTTP browser verification tests for ShipMap Phase 1 & Phase 2."""
+"""Black-box Playwright & HTTP browser verification tests for ShipMap Phase 1, Phase 2 & Phase 3."""
 
 from __future__ import annotations
 
 import io
+import json
 import re
 import sys
 import zipfile
@@ -41,10 +42,13 @@ def live_server() -> str:
 def test_verify_browser_suite_passes(live_server: str) -> None:
     ok, stats, failures = run_all_checks(live_server)
     assert ok, "Browser verification failures:\n" + "\n".join(f.format() for f in failures)
-    assert stats["responsive_matrix_checks"] == 56  # 2 themes * 4 viewports * 7 routes
     assert stats["coop_coep_routes"] == 5
-    assert stats["explorer_checks"] >= 8
-    assert stats["nojs_docs_checks"] >= 8
+    assert stats["responsive_matrix_checks"] == 64  # 2 themes * 4 viewports * 8 routes
+    assert stats["explorer_checks"] == 8
+    assert stats["review_checks"] == 3
+    assert stats["discussion_checks"] == 3
+    assert stats["account_dialog_checks"] == 2
+    assert stats["nojs_docs_checks"] == 8
 
 
 def test_home_explorer_r2_composed_tracks_and_concept_disclosure(live_server: str) -> None:
@@ -659,6 +663,209 @@ def test_studio_runtime_panels_offline_ui_and_pglite_execution(live_server: str)
                 state="visible", timeout=10000
             )
 
+            assert not console_errors
+            assert not page_errors
+            assert not bad_responses
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_daily_review_keyboard_shortcuts_ime_guard_and_all_ratings(live_server: str) -> None:
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-proxy-server"], env=build_clean_env())
+        context = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark")
+        page = context.new_page()
+        console_errors: list[str] = []
+        page_errors: list[str] = []
+        bad_responses: list[str] = []
+        page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+        page.on("pageerror", lambda e: page_errors.append(str(e)))
+        page.on(
+            "response",
+            lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None,
+        )
+
+        try:
+            resp = page.goto(f"{live_server}/review", wait_until="load", timeout=20000)
+            assert resp is not None and resp.status == 200
+            page.locator("[data-testid='review-total-count']").wait_for(state="visible", timeout=10000)
+            assert page.locator("[data-testid='review-total-count']").inner_text().strip() == "72"
+            assert page.locator("[data-testid='review-sync-mode-badge']").inner_text().strip() == "Guest Offline Mode"
+
+            # Verify predicted intervals for a new card (1m, 5m, 10m, 6d)
+            assert "1m" in page.locator("[data-testid='review-rate-1']").inner_text()
+            assert "5m" in page.locator("[data-testid='review-rate-2']").inner_text()
+            assert "10m" in page.locator("[data-testid='review-rate-3']").inner_text()
+            assert "6d" in page.locator("[data-testid='review-rate-4']").inner_text()
+
+            # Input/dialog guard: typing '1' or 'Space' inside Command Search must NOT rate or reveal review card
+            page.keyboard.press("Control+k")
+            dialog = page.locator("[role='dialog']")
+            dialog.wait_for(state="visible", timeout=5000)
+            search_input = dialog.locator("input[type='search']")
+            search_input.fill("13")
+            page.keyboard.press("Space")
+            assert page.locator("[data-testid='review-reviewed-count']").inner_text().strip() == "0"
+            assert page.locator("[data-testid='review-answer-panel']").count() == 0
+            page.keyboard.press("Escape")
+            dialog.wait_for(state="hidden", timeout=5000)
+
+            # Space toggles Expected Answer / Explanation / Common Misconception
+            page.locator("[data-testid='review-question']").click()
+            page.keyboard.press("Space")
+            answer_panel = page.locator("[data-testid='review-answer-panel']")
+            answer_panel.wait_for(state="visible", timeout=5000)
+            panel_text = answer_panel.inner_text().lower()
+            assert "expected answer" in panel_text
+            assert "explanation" in panel_text
+            assert "common misconception" in panel_text
+
+            # Rate 4 consecutive cards with keys 1, 2, 3, 4 and verify IndexedDB persistence across reload
+            for idx, key in enumerate(("1", "2", "3", "4"), start=1):
+                page.keyboard.press(key)
+                expect(page.locator("[data-testid='review-reviewed-count']")).to_have_text(
+                    str(idx), timeout=5000
+                )
+
+            expect(page.locator("[data-testid='review-new-count']")).to_have_text("68", timeout=5000)
+            page.wait_for_timeout(300)
+            page.reload(wait_until="load", timeout=20000)
+            expect(page.locator("[data-testid='review-reviewed-count']")).to_have_text("4", timeout=10000)
+            expect(page.locator("[data-testid='review-new-count']")).to_have_text("68", timeout=5000)
+
+            assert not console_errors
+            assert not page_errors
+            assert not bad_responses
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_studio_discussion_tab_qa_showcase_gate_and_upvote_toggle(live_server: str) -> None:
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-proxy-server"], env=build_clean_env())
+        context = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="light")
+        page = context.new_page()
+        console_errors: list[str] = []
+        page_errors: list[str] = []
+        bad_responses: list[str] = []
+        page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+        page.on("pageerror", lambda e: page_errors.append(str(e)))
+        page.on(
+            "response",
+            lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None,
+        )
+
+        try:
+            page.goto(
+                f"{live_server}/studio/cli-http-task-runner/01-atomic-task-store",
+                wait_until="load",
+                timeout=20000,
+            )
+            page.locator("#studio-left-tab-discussion").click()
+            expect(page.locator("#studio-left-tab-discussion")).to_have_attribute(
+                "aria-selected", "true", timeout=5000
+            )
+            assert page.locator("[data-testid='discussion-storage-badge']").inner_text().strip() == "Offline Local"
+
+            showcase_toggle = page.locator("[data-testid='discussion-showcase-toggle']")
+            expect(showcase_toggle).to_have_attribute("aria-expanded", "false", timeout=5000)
+
+            # Publish a Q&A post and toggle upvote ON -> reload -> toggle upvote OFF -> reload
+            page.locator("[data-testid='discussion-title-input']").fill("Windows replace lock edge case")
+            page.locator("[data-testid='discussion-body-input']").fill("Close file handle before calling os.replace.")
+            page.locator("[data-testid='discussion-submit-btn']").click()
+
+            qa_list = page.locator("[data-testid='discussion-qa-list']")
+            qa_list.wait_for(state="visible", timeout=5000)
+            assert "Windows replace lock edge case" in qa_list.inner_text()
+
+            upvote_btn = qa_list.locator("[data-testid='discussion-upvote-btn']").first
+            upvote_btn.click()
+            expect(upvote_btn).to_have_attribute("aria-pressed", "true", timeout=5000)
+            expect(upvote_btn).to_have_text("1", timeout=5000)
+
+            # Publish a Solution Showcase post (gated until toggle expanded)
+            page.locator("[data-testid='discussion-title-input']").fill("My fsync helper")
+            page.locator("[data-testid='discussion-body-input']").fill("Flushes and fsyncs sibling temp file.")
+            page.locator("[data-testid='discussion-showcase-checkbox']").check()
+            page.locator("[data-testid='discussion-submit-btn']").click()
+            page.locator("[data-testid='discussion-showcase-list']").wait_for(state="visible", timeout=5000)
+            assert "My fsync helper" in page.locator("[data-testid='discussion-showcase-list']").inner_text()
+
+            # Reload and verify persistence + upvote toggle back to 0
+            page.wait_for_timeout(300)
+            page.reload(wait_until="load", timeout=20000)
+            page.locator("#studio-left-tab-discussion").click()
+            qa_list.wait_for(state="visible", timeout=5000)
+            reloaded_upvote = qa_list.locator("[data-testid='discussion-upvote-btn']").first
+            expect(reloaded_upvote).to_have_attribute("aria-pressed", "true", timeout=5000)
+            reloaded_upvote.click()
+            expect(reloaded_upvote).to_have_attribute("aria-pressed", "false", timeout=5000)
+            expect(reloaded_upvote).to_have_text("0", timeout=5000)
+
+            assert not console_errors
+            assert not page_errors
+            assert not bad_responses
+        finally:
+            context.close()
+            browser.close()
+
+
+def test_account_sync_dialog_guest_mode_zero_requests_and_export(live_server: str) -> None:
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-proxy-server"], env=build_clean_env())
+        context = browser.new_context(
+            viewport={"width": 1440, "height": 900},
+            color_scheme="dark",
+            accept_downloads=True,
+        )
+        page = context.new_page()
+        api_requests: list[str] = []
+        console_errors: list[str] = []
+        page_errors: list[str] = []
+        bad_responses: list[str] = []
+        page.on(
+            "request",
+            lambda req: api_requests.append(f"{req.method} {req.url}")
+            if "/api/" in req.url
+            else None,
+        )
+        page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+        page.on("pageerror", lambda e: page_errors.append(str(e)))
+        page.on(
+            "response",
+            lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None,
+        )
+
+        try:
+            page.goto(f"{live_server}/", wait_until="load", timeout=20000)
+            trigger = page.locator("[data-testid='account-dialog-trigger']")
+            trigger.wait_for(state="visible", timeout=10000)
+            trigger.click()
+
+            dialog = page.locator("[data-testid='account-sync-dialog']")
+            dialog.wait_for(state="visible", timeout=5000)
+            dialog.locator("[data-testid='local-data-summary']").wait_for(state="visible", timeout=5000)
+            notice = dialog.locator("[data-testid='no-cloud-api-notice']")
+            notice.wait_for(state="visible", timeout=5000)
+            assert "Local-First Mode (No Cloud API Configured)" in notice.inner_text()
+
+            with page.expect_download(timeout=5000) as dl_info:
+                dialog.locator("[data-testid='export-local-backup-btn']").click()
+            dl_path = dl_info.value.path()
+            assert dl_path is not None
+            backup = json.loads(Path(dl_path).read_text(encoding="utf-8"))
+            assert backup.get("schema_version") == 2
+            assert "workspaces" in backup
+            assert "fsrs_cards" in backup
+            assert "local_discussions" in backup
+
+            dialog.locator("button[aria-label='Close account dialog']").click()
+            dialog.wait_for(state="hidden", timeout=5000)
+
+            assert not api_requests, f"Guest mode must make zero /api/ requests, saw: {api_requests}"
             assert not console_errors
             assert not page_errors
             assert not bad_responses

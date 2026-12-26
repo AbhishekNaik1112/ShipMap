@@ -33,47 +33,65 @@
   - **Local CLI Panel** (exact `shipmap` commands and verification rubric for `local_cli` tasks)
 - **Local-First Persistence & BYO-PDF Drawer:** IndexedDB (`Dexie.js`) persistence for workspaces, snapshots, notes, quizzes, and editor preferences (zero signup required), plus 100% client-side OPFS + `react-pdf` dark-mode BYO-PDF textbook reader.
 
-## Planned Roadmap (Phases 3–4)
+### Phase 3 — FastAPI Backend, Auth, Guest-to-Account Sync, FSRS Daily Review & Discussions
+- **FastAPI Backend (`apps/api/`):** Async SQLAlchemy 2.0 + Alembic 8-table schema (`users`, `user_progress`, `user_workspaces`, `code_snapshots`, `user_notes`, `fsrs_review_cards`, `cli_submissions`, `discussions`) supporting PostgreSQL 16 (`asyncpg`) and zero-config SQLite (`aiosqlite`), `redis>=5.0` with async in-memory fallback, and Argon2id + signed `HttpOnly` `SameSite=Lax` cookie auth (plus config-driven GitHub OAuth hooks, full JSON export, and 1-click cascading account deletion).
+- **LWW Sync, Notes & Verification Endpoints:** Last-Write-Wins workspace/progress/FSRS reconciliation, idempotent snapshot sync, Markdown notes with automatic `[[project-slug]]` link extraction & search, 20 runs/min sliding-window Tier 2 sandbox proxy, and HMAC-SHA256 `shipmap-cli` receipt ingestion.
+- **Daily Review (`/review`):** SSG spaced-repetition workbench covering all 24 concepts × 3 quiz items (`72` cards) with deterministic FSRS-4.5 scheduling (`Space` to reveal answer/misconception, `1`–`4` for Again / Hard / Good / Easy), offline Dexie persistence, and cloud sync when authenticated.
+- **Account & Local Data Dialog:** Header dialog displaying Local-First IndexedDB summary + 1-click JSON backup export for guests (with zero network requests when `NEXT_PUBLIC_API_URL` is unset), plus Sign In / Register / LWW Sync / Export / Sign Out / Delete Account when `NEXT_PUBLIC_API_URL` is configured.
+- **Studio Discussion Tab:** Per-exercise Q&A threads, spoiler-gated `"Show Your Implementation"` showcase toggle, and upvotes persisted locally in Dexie or synced to `/api/v1` when signed in.
 
-- **Phase 3 (`apps/api/`):** FastAPI + PostgreSQL 16 + Redis backend, minimal privacy-first auth (Argon2id + GitHub OAuth), guest-to-account workspace sync, FSRS Daily Review queue (`/review`), Tier 2 sandbox proxy, and exercise discussions.
+## Planned Roadmap (Phase 4)
+
 - **Phase 4 (`packages/cli/`):** `shipmap-cli` Tier 3 local runner for Docker, Playwright, k6, and LLM eval harnesses with signed verification receipts, plus full project authoring across Tracks `01`–`04`, `08`, and `09`.
 
 ## Repository Structure
 
 ```text
-apps/web/       Next.js 15 App Router frontend (Explorer, Project Overview, Pure Docs, Focus Studio)
-apps/api/       FastAPI backend scaffold (Phase 3)
+apps/web/       Next.js 15 App Router frontend (Explorer, Project Overview, Pure Docs, Daily Review, Focus Studio)
+apps/api/       FastAPI + Alembic backend (Auth, LWW Sync, Notes, FSRS-4.5, Sandbox Proxy, CLI Verify, Discussions)
 packages/cli/   shipmap-cli Tier 3 local runner scaffold (Phase 4)
 content/        CC BY 4.0 tracks, projects, exercises, concepts, and human source metadata
 tokens/         W3C DTCG OKLCH design tokens (primitives, light, dark)
 scripts/        Token compiler, contrast checker, Pydantic content validator, ZIP exporter, Playwright audit
-tests/          Python unit, content, export, token, and Playwright browser suites
+tests/          Python unit, content, studio, FastAPI API, and Playwright browser suites
 ```
 
 ## Quickstart & Verification
 
-### 1. Run Locally
+### 1. Run Frontend Locally (`apps/web/`)
 
 ```powershell
 npm --prefix apps/web ci
 npm --prefix apps/web run dev
 ```
 
-### 2. Design Tokens & Contrast Audit
+When `NEXT_PUBLIC_API_URL` is unset, the web app runs 100% locally in guest offline mode via IndexedDB with zero backend requests. To connect a local backend, set `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` before starting `apps/web`.
+
+### 2. Run FastAPI Backend Locally (`apps/api/`)
 
 ```powershell
-uv run --offline --with pyyaml python scripts/build_tokens.py --check
-uv run --offline --with pyyaml python scripts/contrast_check.py
+pip install -e "apps/api[test]"
+alembic -c apps/api/alembic.ini upgrade head
+uvicorn app.main:app --app-dir apps/api --reload --port 8000
 ```
 
-### 3. Curriculum Validation & ZIP Exports
+By default, `apps/api` uses zero-config SQLite (`sqlite+aiosqlite:///./shipmap_dev.db`) and an in-memory cache/rate-limiter when `DATABASE_URL` and `REDIS_URL` are unset. Set `DATABASE_URL`, `REDIS_URL`, `SECRET_KEY`, `CLI_RECEIPT_SECRET`, `SANDBOX_URL`, and `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` via environment variables for production PostgreSQL/Redis, sandbox proxying, and GitHub OAuth.
+
+### 3. Design Tokens & Contrast Audit
 
 ```powershell
-uv run --offline --with "pydantic>=2" --with pyyaml python scripts/validate_content.py
-uv run --offline --with pyyaml python scripts/export_content.py --verify
+python scripts/build_tokens.py --check
+python scripts/contrast_check.py
 ```
 
-### 4. Web App Checks (`apps/web/`)
+### 4. Curriculum Validation & ZIP Exports
+
+```powershell
+python scripts/validate_content.py
+python scripts/export_content.py --verify
+```
+
+### 5. Web App Checks (`apps/web/`)
 
 ```powershell
 npm --prefix apps/web run typecheck
@@ -81,11 +99,13 @@ npm --prefix apps/web run lint
 npm --prefix apps/web run build
 ```
 
-### 5. Anti-Slop, Unit & Browser Verification
+### 6. Anti-Slop, API & Browser Verification
 
 ```powershell
 npx --no-install impeccable detect --sarif apps/web/src/ > impeccable.sarif
-python -m pytest
+pytest tests/test_tokens.py tests/test_content.py tests/test_exports.py tests/test_studio_content.py tests/test_api.py
+python scripts/verify_browser.py --start-server
+pytest tests/test_browser.py
 ```
 
 ## Licensing
