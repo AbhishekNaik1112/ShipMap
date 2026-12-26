@@ -2,6 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Dexie, { liveQuery, type Table } from "dexie";
+import {
+  createNewFsrsCard,
+  scheduleFsrsCard,
+  type FsrsCardState,
+  type FsrsRating,
+} from "./fsrs";
 
 export interface WorkspaceRecord {
   exerciseId: string; // PK: "<project>/<exercise>"
@@ -12,6 +18,7 @@ export interface WorkspaceRecord {
 
 export interface SnapshotRecord {
   id?: number; // Auto-increment PK, indexed on exerciseId, createdAt
+  serverId?: string; // Optional server UUID once synced
   exerciseId: string;
   name: string;
   files: Record<string, string>;
@@ -67,6 +74,32 @@ export interface ExerciseRuntimeStateRecord {
   updatedAt: number;
 }
 
+export type FsrsCardRecord = FsrsCardState;
+
+export interface LocalDiscussionRecord {
+  id: string; // PK
+  exerciseSlug: string; // Indexed
+  authorLabel: string;
+  title: string;
+  body: string;
+  isSolutionShowcase: boolean;
+  upvoteCount: number;
+  viewerHasUpvoted: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface LocalDataSummary {
+  workspaces: number;
+  snapshots: number;
+  notes: number;
+  quizProgress: number;
+  fsrsCards: number;
+  localDiscussions: number;
+  pdfBindings: number;
+  runtimeStates: number;
+}
+
 export class ShipMapStudioDb extends Dexie {
   workspaces!: Table<WorkspaceRecord, string>;
   snapshots!: Table<SnapshotRecord, number>;
@@ -76,6 +109,8 @@ export class ShipMapStudioDb extends Dexie {
   pdfBindings!: Table<PdfBindingRecord, string>;
   pdfFallbackBlobs!: Table<PdfFallbackBlobRecord, string>;
   exerciseRuntimeState!: Table<ExerciseRuntimeStateRecord, string>;
+  fsrsCards!: Table<FsrsCardRecord, string>;
+  localDiscussions!: Table<LocalDiscussionRecord, string>;
 
   constructor() {
     super("shipmap-studio-db");
@@ -88,6 +123,18 @@ export class ShipMapStudioDb extends Dexie {
       pdfBindings: "&sourceId, updatedAt",
       pdfFallbackBlobs: "&sourceId, updatedAt",
       exerciseRuntimeState: "&exerciseId, updatedAt",
+    });
+    this.version(2).stores({
+      workspaces: "&exerciseId, updatedAt",
+      snapshots: "++id, exerciseId, createdAt",
+      notes: "&exerciseId, projectId, updatedAt",
+      quizProgress: "&id, conceptId, updatedAt",
+      editorPreferences: "&id",
+      pdfBindings: "&sourceId, updatedAt",
+      pdfFallbackBlobs: "&sourceId, updatedAt",
+      exerciseRuntimeState: "&exerciseId, updatedAt",
+      fsrsCards: "&quizItemId, conceptId, state, dueAt, updatedAt",
+      localDiscussions: "&id, exerciseSlug, createdAt",
     });
   }
 }
@@ -470,4 +517,361 @@ export async function deleteBookPdf(sourceId: string): Promise<void> {
       await db.pdfBindings.delete(sourceId);
     }
   );
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3: FSRS Cards, Local Discussions, Backup Export & LWW Sync Helpers
+// ---------------------------------------------------------------------------
+
+export async function listDueFsrsCards(
+  nowMs: number = Date.now(),
+  conceptId?: string
+): Promise<FsrsCardRecord[]> {
+  if (!isBrowserDbAvailable()) return [];
+  const db = getStudioDb();
+  const rows = conceptId
+    ? await db.fsrsCards.where("conceptId").equals(conceptId).toArray()
+    : await db.fsrsCards.toArray();
+  return rows
+    .filter((row) => row.dueAt <= nowMs)
+    .sort((a, b) => a.dueAt - b.dueAt);
+}
+
+export async function listAllFsrsCards(): Promise<FsrsCardRecord[]> {
+  if (!isBrowserDbAvailable()) return [];
+  return getStudioDb().fsrsCards.toArray();
+}
+
+export async function recordFsrsReview(
+  quizItemId: string,
+  conceptId: string,
+  rating: FsrsRating,
+  nowMs: number = Date.now()
+): Promise<FsrsCardRecord> {
+  if (!isBrowserDbAvailable()) {
+    return scheduleFsrsCard(
+      createNewFsrsCard(quizItemId, conceptId, nowMs),
+      rating,
+      nowMs
+    );
+  }
+  const db = getStudioDb();
+  const existing = await db.fsrsCards.get(quizItemId);
+  const current = existing ?? createNewFsrsCard(quizItemId, conceptId, nowMs);
+  const updated = scheduleFsrsCard(current, rating, nowMs);
+  await db.fsrsCards.put(updated);
+  return updated;
+}
+
+export async function upsertSyncedFsrsCards(
+  cards: FsrsCardRecord[]
+): Promise<void> {
+  if (!isBrowserDbAvailable() || cards.length === 0) return;
+  const db = getStudioDb();
+  await db.transaction("rw", db.fsrsCards, async () => {
+    for (const incoming of cards) {
+      const existing = await db.fsrsCards.get(incoming.quizItemId);
+      if (!existing || incoming.updatedAt >= existing.updatedAt) {
+        await db.fsrsCards.put(incoming);
+      }
+    }
+  });
+}
+
+function generateLocalId(): string {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+  return `local-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export async function listLocalDiscussions(
+  exerciseSlug: string
+): Promise<LocalDiscussionRecord[]> {
+  if (!isBrowserDbAvailable()) return [];
+  const rows = await getStudioDb()
+    .localDiscussions.where("exerciseSlug")
+    .equals(exerciseSlug)
+    .toArray();
+  return rows.sort((a, b) => {
+    if (b.upvoteCount !== a.upvoteCount) {
+      return b.upvoteCount - a.upvoteCount;
+    }
+    return b.createdAt - a.createdAt;
+  });
+}
+
+export async function createLocalDiscussion(input: {
+  exerciseSlug: string;
+  title: string;
+  body: string;
+  isSolutionShowcase: boolean;
+  authorLabel?: string;
+}): Promise<LocalDiscussionRecord> {
+  const now = Date.now();
+  const record: LocalDiscussionRecord = {
+    id: generateLocalId(),
+    exerciseSlug: input.exerciseSlug,
+    authorLabel: input.authorLabel?.trim() || "Local Guest",
+    title: input.title.trim(),
+    body: input.body.trim(),
+    isSolutionShowcase: input.isSolutionShowcase,
+    upvoteCount: 0,
+    viewerHasUpvoted: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+  if (isBrowserDbAvailable()) {
+    await getStudioDb().localDiscussions.put(record);
+  }
+  return record;
+}
+
+export async function toggleLocalDiscussionUpvote(
+  id: string
+): Promise<LocalDiscussionRecord | undefined> {
+  if (!isBrowserDbAvailable()) return undefined;
+  const db = getStudioDb();
+  const existing = await db.localDiscussions.get(id);
+  if (!existing) return undefined;
+  const nextUpvoted = !existing.viewerHasUpvoted;
+  const nextCount = Math.max(
+    0,
+    existing.upvoteCount + (nextUpvoted ? 1 : -1)
+  );
+  const updated: LocalDiscussionRecord = {
+    ...existing,
+    viewerHasUpvoted: nextUpvoted,
+    upvoteCount: nextCount,
+    updatedAt: Date.now(),
+  };
+  await db.localDiscussions.put(updated);
+  return updated;
+}
+
+export async function getLocalDataSummary(): Promise<LocalDataSummary> {
+  if (!isBrowserDbAvailable()) {
+    return {
+      workspaces: 0,
+      snapshots: 0,
+      notes: 0,
+      quizProgress: 0,
+      fsrsCards: 0,
+      localDiscussions: 0,
+      pdfBindings: 0,
+      runtimeStates: 0,
+    };
+  }
+  const db = getStudioDb();
+  const [
+    workspaces,
+    snapshots,
+    notes,
+    quizProgress,
+    fsrsCards,
+    localDiscussions,
+    pdfBindings,
+    runtimeStates,
+  ] = await Promise.all([
+    db.workspaces.count(),
+    db.snapshots.count(),
+    db.notes.count(),
+    db.quizProgress.count(),
+    db.fsrsCards.count(),
+    db.localDiscussions.count(),
+    db.pdfBindings.count(),
+    db.exerciseRuntimeState.count(),
+  ]);
+  return {
+    workspaces,
+    snapshots,
+    notes,
+    quizProgress,
+    fsrsCards,
+    localDiscussions,
+    pdfBindings,
+    runtimeStates,
+  };
+}
+
+export async function exportLocalBackupJson(): Promise<string> {
+  if (!isBrowserDbAvailable()) {
+    return JSON.stringify(
+      {
+        schema_version: 2,
+        exported_at: new Date().toISOString(),
+        source: "shipmap-local-indexeddb",
+        workspaces: [],
+        snapshots: [],
+        notes: [],
+        quiz_progress: [],
+        fsrs_cards: [],
+        local_discussions: [],
+        runtime_states: [],
+        pdf_bindings: [],
+      },
+      null,
+      2
+    );
+  }
+
+  const db = getStudioDb();
+  const [
+    workspaces,
+    snapshots,
+    notes,
+    quizProgress,
+    editorPreferences,
+    fsrsCards,
+    localDiscussions,
+    runtimeStates,
+    pdfBindings,
+  ] = await Promise.all([
+    db.workspaces.toArray(),
+    db.snapshots.toArray(),
+    db.notes.toArray(),
+    db.quizProgress.toArray(),
+    db.editorPreferences.toArray(),
+    db.fsrsCards.toArray(),
+    db.localDiscussions.toArray(),
+    db.exerciseRuntimeState.toArray(),
+    db.pdfBindings.toArray(),
+  ]);
+
+  return JSON.stringify(
+    {
+      schema_version: 2,
+      exported_at: new Date().toISOString(),
+      source: "shipmap-local-indexeddb",
+      workspaces,
+      snapshots,
+      notes,
+      quiz_progress: quizProgress,
+      editor_preferences: editorPreferences,
+      fsrs_cards: fsrsCards,
+      local_discussions: localDiscussions,
+      runtime_states: runtimeStates,
+      pdf_bindings: pdfBindings,
+    },
+    null,
+    2
+  );
+}
+
+export async function listAllWorkspaces(): Promise<WorkspaceRecord[]> {
+  if (!isBrowserDbAvailable()) return [];
+  return getStudioDb().workspaces.toArray();
+}
+
+export async function upsertSyncedWorkspace(
+  record: WorkspaceRecord
+): Promise<void> {
+  if (!isBrowserDbAvailable()) return;
+  const db = getStudioDb();
+  const existing = await db.workspaces.get(record.exerciseId);
+  if (!existing || record.updatedAt >= existing.updatedAt) {
+    await db.workspaces.put(record);
+  }
+}
+
+export async function listAllSnapshots(): Promise<SnapshotRecord[]> {
+  if (!isBrowserDbAvailable()) return [];
+  return getStudioDb().snapshots.toArray();
+}
+
+export async function markSnapshotSynced(
+  id: number,
+  serverId: string
+): Promise<void> {
+  if (!isBrowserDbAvailable()) return;
+  await getStudioDb().snapshots.update(id, { serverId });
+}
+
+export async function upsertSyncedSnapshot(
+  snapshot: Omit<SnapshotRecord, "id">
+): Promise<void> {
+  if (!isBrowserDbAvailable()) return;
+  const db = getStudioDb();
+  const existingForEx = await db.snapshots
+    .where("exerciseId")
+    .equals(snapshot.exerciseId)
+    .toArray();
+  const duplicate = existingForEx.find(
+    (item) =>
+      (snapshot.serverId && item.serverId === snapshot.serverId) ||
+      (item.name === snapshot.name && item.createdAt === snapshot.createdAt)
+  );
+  if (duplicate && duplicate.id !== undefined) {
+    if (snapshot.serverId && !duplicate.serverId) {
+      await db.snapshots.update(duplicate.id, { serverId: snapshot.serverId });
+    }
+    return;
+  }
+  await db.snapshots.add(snapshot);
+}
+
+export async function listAllNotes(): Promise<NoteRecord[]> {
+  if (!isBrowserDbAvailable()) return [];
+  return getStudioDb().notes.toArray();
+}
+
+export async function upsertSyncedNote(record: NoteRecord): Promise<void> {
+  if (!isBrowserDbAvailable()) return;
+  const db = getStudioDb();
+  const existing = await db.notes.get(record.exerciseId);
+  if (!existing || record.updatedAt >= existing.updatedAt) {
+    await db.notes.put(record);
+  }
+}
+
+export async function listAllRuntimeStates(): Promise<
+  ExerciseRuntimeStateRecord[]
+> {
+  if (!isBrowserDbAvailable()) return [];
+  return getStudioDb().exerciseRuntimeState.toArray();
+}
+
+export async function upsertSyncedRuntimeState(
+  record: ExerciseRuntimeStateRecord
+): Promise<void> {
+  if (!isBrowserDbAvailable()) return;
+  const db = getStudioDb();
+  const existing = await db.exerciseRuntimeState.get(record.exerciseId);
+  if (!existing || record.updatedAt >= existing.updatedAt) {
+    await db.exerciseRuntimeState.put(record);
+  }
+}
+
+export type BackendProgressStatus =
+  | "not_started"
+  | "in_progress"
+  | "passed"
+  | "self_verified";
+
+export function mapLocalStatusToBackend(
+  status: ExerciseRuntimeStateRecord["lastStatus"],
+  hasActivity: boolean = false
+): BackendProgressStatus {
+  if (status === "passed") return "passed";
+  if (status === "self_verified") return "self_verified";
+  if (status === "failed" || status === "error") return "in_progress";
+  return hasActivity ? "in_progress" : "not_started";
+}
+
+export function mapBackendStatusToLocal(
+  backendStatus: BackendProgressStatus,
+  existingLocalStatus?: ExerciseRuntimeStateRecord["lastStatus"]
+): ExerciseRuntimeStateRecord["lastStatus"] {
+  if (backendStatus === "passed") return "passed";
+  if (backendStatus === "self_verified") return "self_verified";
+  if (backendStatus === "in_progress") {
+    if (existingLocalStatus === "failed" || existingLocalStatus === "error") {
+      return existingLocalStatus;
+    }
+    return "idle";
+  }
+  return "idle";
 }

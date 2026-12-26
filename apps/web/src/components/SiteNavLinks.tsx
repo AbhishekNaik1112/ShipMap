@@ -2,20 +2,24 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookText, Terminal } from "lucide-react";
+import { BookText, Layers, Terminal } from "lucide-react";
 
 export function SiteNavLinks() {
   const pathname = usePathname() || "/";
   const isDocs = pathname === "/docs" || pathname.startsWith("/docs/");
   const isStudio = pathname === "/studio" || pathname.startsWith("/studio/");
-  const isExplorer = !isDocs && !isStudio;
+  const isReview = pathname === "/review" || pathname.startsWith("/review/");
+  const isExplorer = !isDocs && !isStudio && !isReview;
 
   return (
-    <nav aria-label="Primary navigation" className="flex items-center gap-1">
+    <nav
+      aria-label="Primary navigation"
+      className="flex flex-wrap items-center gap-1"
+    >
       <Link
         href="/"
         aria-current={isExplorer ? "page" : undefined}
-        className={`inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors ${
+        className={`inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 ${
           isExplorer
             ? "bg-accent-subtle text-accent"
             : "text-ink-secondary hover:bg-subtle hover:text-ink"
@@ -26,7 +30,7 @@ export function SiteNavLinks() {
       <Link
         href="/docs"
         aria-current={isDocs ? "page" : undefined}
-        className={`inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors ${
+        className={`inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 ${
           isDocs
             ? "bg-accent-subtle text-accent"
             : "text-ink-secondary hover:bg-subtle hover:text-ink"
@@ -38,7 +42,7 @@ export function SiteNavLinks() {
       <Link
         href="/studio"
         aria-current={isStudio ? "page" : undefined}
-        className={`inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors ${
+        className={`inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 ${
           isStudio
             ? "bg-accent-subtle text-accent"
             : "text-ink-secondary hover:bg-subtle hover:text-ink"
@@ -46,6 +50,18 @@ export function SiteNavLinks() {
       >
         <Terminal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>Studio</span>
+      </Link>
+      <Link
+        href="/review"
+        aria-current={isReview ? "page" : undefined}
+        className={`inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 ${
+          isReview
+            ? "bg-accent-subtle text-accent"
+            : "text-ink-secondary hover:bg-subtle hover:text-ink"
+        }`}
+      >
+        <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>Review</span>
       </Link>
     </nav>
   );

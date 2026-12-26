@@ -33,8 +33,14 @@ import {
 import { ByoPdfDrawer } from "@/components/studio/pdf/ByoPdfDrawer";
 import { RightRuntimePane } from "@/components/studio/runtime/RightRuntimePane";
 import {
+  hasSessionHint,
+  isApiConfigured,
+  putProgressRemote,
+} from "@/lib/api-client";
+import {
   getRuntimeState,
   getWorkspace,
+  mapLocalStatusToBackend,
   saveWorkspace,
 } from "@/lib/studio-db";
 import type {
@@ -458,11 +464,40 @@ export function StudioWorkbench({ bundle }: StudioWorkbenchProps) {
     />
   );
 
+  const handleRuntimeStatusChange = useCallback(
+    (snapshot: RuntimeStatusSnapshot) => {
+      setRuntimeStatus(snapshot);
+      const nextStatus = snapshot.status;
+      if (
+        !isApiConfigured() ||
+        !hasSessionHint() ||
+        (nextStatus !== "passed" &&
+          nextStatus !== "self_verified" &&
+          nextStatus !== "failed" &&
+          nextStatus !== "error")
+      ) {
+        return;
+      }
+      const mappedStatus = mapLocalStatusToBackend(nextStatus, true);
+      void getRuntimeState(exerciseId)
+        .then((saved) =>
+          putProgressRemote(exerciseId, {
+            status: mappedStatus,
+            checked_rubric_indices: saved?.checkedRubricIndices ?? [],
+            last_duration_ms: snapshot.durationMs ?? null,
+            updated_at: new Date().toISOString(),
+          })
+        )
+        .catch(() => {});
+    },
+    [exerciseId]
+  );
+
   const rightPaneNode = (
     <RightRuntimePane
       bundle={bundle}
       workspaceFiles={workspaceFiles}
-      onStatusChange={setRuntimeStatus}
+      onStatusChange={handleRuntimeStatusChange}
     />
   );
 

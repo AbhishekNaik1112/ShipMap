@@ -1,18 +1,30 @@
 "use client";
 
 import { useEffect } from "react";
-import { BookOpen, ClipboardList, HelpCircle, NotebookPen } from "lucide-react";
+import {
+  BookOpen,
+  ClipboardList,
+  HelpCircle,
+  MessageSquare,
+  NotebookPen,
+} from "lucide-react";
 import type {
   CodeSelectionSnippet,
   ExerciseStudioBundle,
   PdfOpenTarget,
 } from "@/lib/studio-types";
 import { ConceptsTab } from "./ConceptsTab";
+import { DiscussionTab } from "./DiscussionTab";
 import { NotesTab } from "./NotesTab";
 import { QuizTab } from "./QuizTab";
 import { TaskTab } from "./TaskTab";
 
-export type LeftPaneTab = "task" | "concepts" | "quiz" | "notes";
+export type LeftPaneTab =
+  | "task"
+  | "concepts"
+  | "quiz"
+  | "notes"
+  | "discussion";
 
 export interface LeftSpecPaneProps {
   bundle: ExerciseStudioBundle;
@@ -64,6 +76,7 @@ export function LeftSpecPane({
       icon: HelpCircle,
     },
     { id: "notes", label: "Notes", icon: NotebookPen },
+    { id: "discussion", label: "Discussion", icon: MessageSquare },
   ];
 
   return (
@@ -89,7 +102,7 @@ export function LeftSpecPane({
               aria-selected={isActive}
               aria-controls={`studio-left-panel-${tab.id}`}
               onClick={() => onTabChange(tab.id)}
-              className={`inline-flex items-center gap-1.5 whitespace-normal rounded-[6px] border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 whitespace-normal rounded-[6px] border px-2 py-1 text-xs font-medium transition-colors ${
                 isActive
                   ? "border-accent bg-accent-subtle text-accent"
                   : "border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink"
@@ -131,6 +144,12 @@ export function LeftSpecPane({
             bundle={bundle}
             pendingSnippet={pendingSnippet}
             onConsumePendingSnippet={onConsumePendingSnippet}
+          />
+        ) : null}
+
+        {activeTab === "discussion" ? (
+          <DiscussionTab
+            exerciseSlug={`${bundle.project.id}/${bundle.exercise.slug}`}
           />
         ) : null}
       </div>

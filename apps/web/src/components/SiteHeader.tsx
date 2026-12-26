@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Compass } from "lucide-react";
+import { AccountSyncDialog } from "./AccountSyncDialog";
 import { CommandSearch } from "./CommandSearch";
 import { SiteNavLinks } from "./SiteNavLinks";
 import { ThemeToggle } from "./ThemeToggle";
@@ -16,7 +17,7 @@ export function SiteHeader({ searchEntries }: SiteHeaderProps) {
       className="no-print border-b border-hairline bg-surface"
     >
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-4">
           <Link
             href="/"
             className="inline-flex items-center gap-2 rounded-[6px] text-sm font-semibold tracking-tight text-ink hover:text-accent"
@@ -27,8 +28,9 @@ export function SiteHeader({ searchEntries }: SiteHeaderProps) {
           <SiteNavLinks />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <CommandSearch entries={searchEntries} />
+          <AccountSyncDialog />
           <ThemeToggle />
         </div>
       </div>
