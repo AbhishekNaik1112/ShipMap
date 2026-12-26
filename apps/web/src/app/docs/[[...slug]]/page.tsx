@@ -9,6 +9,7 @@ import {
   getProjectById,
   getTrackById,
 } from "@/lib/content";
+import { canonicalUrl, serializeJsonLd } from "@/lib/site";
 
 interface DocsPageProps {
   params: Promise<{
@@ -50,17 +51,29 @@ export async function generateMetadata({
     return {
       title: "Pure Docs Index",
       description:
-        "Zero-JavaScript, print-ready ShipMap curriculum documentation.",
+        "Zero-JavaScript, print-ready ShipMap curriculum documentation across all 10 tracks.",
+      alternates: { canonical: canonicalUrl("/docs") },
     };
   }
 
   if (slug[0] === "sources" && slug.length === 1) {
-    return { title: "Authoritative Human Sources & ISBNs" };
+    return {
+      title: "Authoritative Human Sources & ISBNs",
+      description:
+        "Curated books, RFCs, peer-reviewed papers, official specifications, and real open-source repositories referenced in ShipMap.",
+      alternates: { canonical: canonicalUrl("/docs/sources") },
+    };
   }
 
   if (slug[0] === "tracks" && slug[1]) {
     const track = getTrackById(slug[1]);
-    if (track) return { title: `Track ${track.number}: ${track.title} — Docs` };
+    if (track) {
+      return {
+        title: `Track ${track.number}: ${track.title} — Docs`,
+        description: track.tagline,
+        alternates: { canonical: canonicalUrl(`/docs/tracks/${track.id}`) },
+      };
+    }
   }
 
   if (slug[0] === "projects" && slug[1]) {
@@ -70,15 +83,33 @@ export async function generateMetadata({
         const ex = getExercisesForProject(project.id).find(
           (e) => e.slug === slug[2]
         );
-        if (ex) return { title: `${ex.order}. ${ex.title} — Docs` };
+        if (ex) {
+          return {
+            title: `${ex.order}. ${ex.title} — Docs`,
+            description: ex.prompt_summary,
+            alternates: {
+              canonical: canonicalUrl(`/docs/projects/${project.id}/${ex.slug}`),
+            },
+          };
+        }
       }
-      return { title: `${project.title} — Docs` };
+      return {
+        title: `${project.title} — Docs`,
+        description: project.first_pass,
+        alternates: { canonical: canonicalUrl(`/docs/projects/${project.id}`) },
+      };
     }
   }
 
   if (slug[0] === "concepts" && slug[1]) {
     const concept = getConceptById(slug[1]);
-    if (concept) return { title: `${concept.title} — Concept Docs` };
+    if (concept) {
+      return {
+        title: `${concept.title} — Concept Docs`,
+        description: concept.definition,
+        alternates: { canonical: canonicalUrl(`/docs/concepts/${concept.id}`) },
+      };
+    }
   }
 
   return { title: "Pure Docs" };
@@ -314,6 +345,35 @@ export default async function DocsPage({ params }: DocsPageProps) {
     const track = tracksById.get(project.track_id);
     const exercises = getExercisesForProject(project.id);
 
+    const projectDocUrl = canonicalUrl(`/docs/projects/${project.id}`);
+    const projectJsonLd = {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "LearningResource",
+          name: project.title,
+          description: project.first_pass,
+          url: projectDocUrl,
+          educationalLevel: project.difficulty,
+          timeRequired: `PT${project.estimated_hours}H`,
+          license: "https://creativecommons.org/licenses/by/4.0/",
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Pure Docs", item: canonicalUrl("/docs") },
+            {
+              "@type": "ListItem",
+              position: 2,
+              name: track ? `Track ${track.number}` : project.track_id,
+              item: canonicalUrl(`/docs/tracks/${project.track_id}`),
+            },
+            { "@type": "ListItem", position: 3, name: project.title, item: projectDocUrl },
+          ],
+        },
+      ],
+    };
+
     return (
       <DocsShell
         curriculum={curriculum}
@@ -326,6 +386,10 @@ export default async function DocsPage({ params }: DocsPageProps) {
           { label: project.title },
         ]}
       >
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(projectJsonLd) }}
+        />
         <h1>{project.title}</h1>
         <p className="font-mono text-xs text-ink-muted">
           Track:{" "}
@@ -406,6 +470,34 @@ export default async function DocsPage({ params }: DocsPageProps) {
     );
     if (!exercise) notFound();
 
+    const exDocUrl = canonicalUrl(`/docs/projects/${project.id}/${exercise.slug}`);
+    const exJsonLd = {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "TechArticle",
+          headline: `${exercise.order}. ${exercise.title}`,
+          description: exercise.prompt_summary,
+          url: exDocUrl,
+          timeRequired: `PT${exercise.estimated_minutes}M`,
+          license: "https://creativecommons.org/licenses/by/4.0/",
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Pure Docs", item: canonicalUrl("/docs") },
+            {
+              "@type": "ListItem",
+              position: 2,
+              name: project.title,
+              item: canonicalUrl(`/docs/projects/${project.id}`),
+            },
+            { "@type": "ListItem", position: 3, name: `Exercise ${exercise.order}`, item: exDocUrl },
+          ],
+        },
+      ],
+    };
+
     return (
       <DocsShell
         curriculum={curriculum}
@@ -418,6 +510,10 @@ export default async function DocsPage({ params }: DocsPageProps) {
           { label: `Exercise ${exercise.order}` },
         ]}
       >
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(exJsonLd) }}
+        />
         <p className="font-mono text-xs text-ink-muted">
           Exercise{" "}
           <span className="tabular-nums">
@@ -518,12 +614,48 @@ export default async function DocsPage({ params }: DocsPageProps) {
         project: projectsById.get(e.project_id),
       }));
 
+    const conceptDocUrl = canonicalUrl(`/docs/concepts/${concept.id}`);
+    const conceptJsonLd = {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "DefinedTerm",
+          name: concept.title,
+          description: concept.definition,
+          url: conceptDocUrl,
+          inDefinedTermSet: canonicalUrl("/docs"),
+        },
+        {
+          "@type": "FAQPage",
+          mainEntity: concept.quiz.map((q) => ({
+            "@type": "Question",
+            name: q.question,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: `${q.expected_answer} — ${q.explanation}`,
+            },
+          })),
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Pure Docs", item: canonicalUrl("/docs") },
+            { "@type": "ListItem", position: 2, name: concept.title, item: conceptDocUrl },
+          ],
+        },
+      ],
+    };
+
     return (
       <DocsShell
         curriculum={curriculum}
         currentPath={`/docs/concepts/${concept.id}`}
         breadcrumbs={[{ label: concept.title }]}
       >
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(conceptJsonLd) }}
+        />
         <h1>{concept.title}</h1>
         <p>{concept.definition}</p>
 

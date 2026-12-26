@@ -1,0 +1,63 @@
+import { getCurriculum } from "@/lib/content";
+import { canonicalUrl } from "@/lib/site";
+
+export const dynamic = "force-static";
+
+export function GET() {
+  const curriculum = getCurriculum();
+  const projectsByTrack = new Map<string, typeof curriculum.projects>();
+  for (const project of curriculum.projects) {
+    const list = projectsByTrack.get(project.track_id) ?? [];
+    list.push(project);
+    projectsByTrack.set(project.track_id, list);
+  }
+
+  const lines: string[] = [
+    "# ShipMap",
+    "",
+    "> Open-source, project-driven engineering roadmap and in-browser WASM Focus Studio for applied software and AI engineering. AI does not teach on ShipMap: learners build real systems across sequential projects and atomic exercises grounded in vetted human-authored books, RFCs, official specifications, peer-reviewed papers, and production open-source codebases.",
+    "",
+    `- Canonical Site: ${canonicalUrl("/")}`,
+    `- Pure Docs Index (Zero-JS): ${canonicalUrl("/docs")}`,
+    `- Focus Studio (COOP/COEP WASM IDE): ${canonicalUrl("/studio")}`,
+    `- Daily Review (FSRS-4.5): ${canonicalUrl("/review")}`,
+    `- Authoritative Human Sources (${curriculum.sources.length}): ${canonicalUrl("/docs/sources")}`,
+    `- Curriculum Export (Markdown ZIP, CC BY 4.0): ${canonicalUrl("/exports/shipmap-markdown.zip")}`,
+    `- Curriculum Export (Obsidian Vault ZIP, CC BY 4.0): ${canonicalUrl("/exports/shipmap-obsidian.zip")}`,
+    `- Sitemap: ${canonicalUrl("/sitemap.xml")}`,
+    "",
+    `## Engineering Tracks (${curriculum.tracks.length} Active)`,
+    "",
+  ];
+
+  for (const track of curriculum.tracks) {
+    lines.push(
+      `### Track ${track.number}: ${track.title} (${canonicalUrl(`/docs/tracks/${track.id}`)})`
+    );
+    lines.push(`- Tagline: ${track.tagline}`);
+    lines.push(`- Stack: ${track.primary_stack.join(", ")}`);
+    const trackProjects = projectsByTrack.get(track.id) ?? [];
+    for (const proj of trackProjects) {
+      lines.push(
+        `- Project [${proj.title}](${canonicalUrl(`/tracks/${track.id}/${proj.id}`)}): ${proj.first_pass} (Pure Docs: ${canonicalUrl(`/docs/projects/${proj.id}`)}, Est: ${proj.estimated_hours}h, Tier: ${proj.runtime_tier})`
+      );
+    }
+    lines.push("");
+  }
+
+  lines.push(`## Core Concepts (${curriculum.concepts.length})`);
+  lines.push("");
+  for (const concept of curriculum.concepts) {
+    lines.push(
+      `- [${concept.title}](${canonicalUrl(`/docs/concepts/${concept.id}`)}): ${concept.definition}`
+    );
+  }
+  lines.push("");
+
+  return new Response(lines.join("\n"), {
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "public, max-age=3600, s-maxage=3600",
+    },
+  });
+}

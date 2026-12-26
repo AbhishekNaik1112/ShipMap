@@ -24,6 +24,7 @@ import {
   getProjectById,
   getTrackById,
 } from "@/lib/content";
+import { canonicalUrl, serializeJsonLd } from "@/lib/site";
 import type { Concept, SourceEntry } from "@/lib/types";
 
 interface ProjectPageProps {
@@ -44,14 +45,24 @@ export function generateStaticParams() {
 export async function generateMetadata({
   params,
 }: ProjectPageProps): Promise<Metadata> {
-  const { project: projectId } = await params;
+  const { track: trackId, project: projectId } = await params;
   const project = getProjectById(projectId);
   if (!project) {
     return { title: "Project Not Found" };
   }
+  const canonical = canonicalUrl(`/tracks/${trackId}/${project.id}`);
   return {
     title: project.title,
     description: project.first_pass,
+    alternates: {
+      canonical,
+    },
+    openGraph: {
+      type: "article",
+      url: canonical,
+      title: project.title,
+      description: project.first_pass,
+    },
   };
 }
 
@@ -79,9 +90,48 @@ export default async function ProjectOverviewPage({
     curriculum.sources.map((s) => [s.id, s])
   );
   const projectMap = new Map(curriculum.projects.map((p) => [p.id, p]));
+  const projectUrl = canonicalUrl(`/tracks/${track.id}/${project.id}`);
+  const projectJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "LearningResource",
+        name: project.title,
+        description: project.first_pass,
+        url: projectUrl,
+        educationalLevel: project.difficulty,
+        learningResourceType: "Engineering Project",
+        timeRequired: `PT${project.estimated_hours}H`,
+        license: "https://creativecommons.org/licenses/by/4.0/",
+        isPartOf: {
+          "@type": "Course",
+          name: `Track ${track.number}: ${track.title}`,
+          url: canonicalUrl(`/docs/tracks/${track.id}`),
+        },
+        teaches: project.stack,
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "ShipMap", item: canonicalUrl("/") },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: `Track ${track.number}: ${track.title}`,
+            item: canonicalUrl(`/docs/tracks/${track.id}`),
+          },
+          { "@type": "ListItem", position: 3, name: project.title, item: projectUrl },
+        ],
+      },
+    ],
+  };
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(projectJsonLd) }}
+      />
       {/* Top navigation & exports */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
