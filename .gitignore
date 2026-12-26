@@ -16,6 +16,7 @@ impeccable.sarif
 .venv/
 __pycache__/
 *.pyc
+*.egg-info/
 .pytest_cache/
 
 # OS & local env
