@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Compass } from "lucide-react";
 import { AccountSyncDialog } from "./AccountSyncDialog";
 import { CommandSearch } from "./CommandSearch";
+import { ShipMapLogo } from "./ShipMapLogo";
 import { SiteNavLinks } from "./SiteNavLinks";
 import { ThemeToggle } from "./ThemeToggle";
 import type { SearchEntry } from "@/lib/types";
@@ -22,7 +22,7 @@ export function SiteHeader({ searchEntries }: SiteHeaderProps) {
             href="/"
             className="inline-flex items-center gap-2 rounded-[6px] text-sm font-semibold tracking-tight text-ink hover:text-accent"
           >
-            <Compass className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+            <ShipMapLogo className="h-5 w-5 shrink-0 text-ink" />
             <span>ShipMap</span>
           </Link>
           <SiteNavLinks />
