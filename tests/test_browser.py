@@ -390,14 +390,14 @@ def test_studio_left_pane_tabs_quiz_and_notes_wikilinks(live_server: str) -> Non
             left_pane.locator("#studio-left-tab-notes").click()
             proj_note_btn = left_pane.locator("button", has_text="Project Note")
             proj_note_btn.click()
-            assert proj_note_btn.get_attribute("aria-pressed") == "true"
+            expect(proj_note_btn).to_have_attribute("aria-pressed", "true", timeout=5000)
             left_pane.locator("textarea[aria-label='Project Markdown notes']").fill(
                 "Architecture note across exercises."
             )
 
             ex_note_btn = left_pane.locator("button", has_text="Exercise Note")
             ex_note_btn.click()
-            assert ex_note_btn.get_attribute("aria-pressed") == "true"
+            expect(ex_note_btn).to_have_attribute("aria-pressed", "true", timeout=5000)
             ex_textarea = left_pane.locator("textarea[aria-label='Exercise Markdown notes']")
             ex_textarea.fill("See [[cli-http-task-runner]] and [[atomic-file-writes]].")
             ex_textarea.blur()

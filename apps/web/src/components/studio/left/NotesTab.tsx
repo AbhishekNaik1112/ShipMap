@@ -244,6 +244,7 @@ export function NotesTab({
   }
 
   function handleDraftChange(nextValue: string) {
+    ++noteEpochRef.current;
     setDraft(nextValue);
     draftRef.current = nextValue;
     dirtyRef.current = true;
