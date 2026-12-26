@@ -56,6 +56,7 @@ AUDIT_ROUTES: tuple[str, ...] = (
     "/studio",
     "/studio/cli-http-task-runner/01-atomic-task-store",
     "/studio/sql-expense-ledger/01-normalized-ledger-schema",
+    "/admin",
 )
 
 
@@ -1236,6 +1237,204 @@ def audit_pure_docs_no_js(browser: Browser, base_url: str, failures: list[CheckF
     return checks_run
 
 
+def http_get_body(url: str) -> tuple[int, dict[str, str], str]:
+    req = urllib.request.Request(url, method="GET")
+    with NO_PROXY_OPENER.open(req, timeout=10.0) as resp:
+        headers = {k.lower(): v for k, v in resp.headers.items()}
+        body = resp.read().decode("utf-8", errors="replace")
+        return int(resp.status), headers, body
+
+
+def audit_admin_unconfigured(browser: Browser, base_url: str, failures: list[CheckFailure]) -> int:
+    checks_run = 0
+
+    # 1. Verify /api/auth/me returns 200 OK unconfigured state
+    checks_run += 1
+    try:
+        status, headers, body = http_get_body(f"{base_url}/api/auth/me")
+        if status != 200:
+            failures.append(
+                CheckFailure("AdminAuthMe", "/api/auth/me", "http", "n/a", f"Expected 200, got {status}")
+            )
+        else:
+            cache_control = headers.get("cache-control", "")
+            if "no-store" not in cache_control.lower():
+                failures.append(
+                    CheckFailure(
+                        "AdminAuthMe",
+                        "/api/auth/me",
+                        "http",
+                        "n/a",
+                        f"Expected Cache-Control containing 'no-store', got {cache_control!r}",
+                    )
+                )
+            payload = json.loads(body)
+            expected_payload = {"configured": False, "authenticated": False, "user": None}
+            if payload != expected_payload:
+                failures.append(
+                    CheckFailure(
+                        "AdminAuthMe",
+                        "/api/auth/me",
+                        "http",
+                        "n/a",
+                        f"Expected {expected_payload!r}, got {payload!r}",
+                    )
+                )
+    except Exception as exc:  # noqa: BLE001
+        failures.append(CheckFailure("AdminAuthMe", "/api/auth/me", "http", "n/a", str(exc)))
+
+    # 2. Verify /robots.txt disallows /admin
+    checks_run += 1
+    try:
+        status, _headers, body = http_get_body(f"{base_url}/robots.txt")
+        if status != 200:
+            failures.append(
+                CheckFailure("Robots", "/robots.txt", "http", "n/a", f"Expected 200, got {status}")
+            )
+        elif "disallow: /admin" not in body.lower():
+            failures.append(
+                CheckFailure(
+                    "Robots",
+                    "/robots.txt",
+                    "http",
+                    "n/a",
+                    f"Expected 'Disallow: /admin' in /robots.txt, got: {body!r}",
+                )
+            )
+    except Exception as exc:  # noqa: BLE001
+        failures.append(CheckFailure("Robots", "/robots.txt", "http", "n/a", str(exc)))
+
+    # 3. Verify /admin graceful unconfigured card, zero leaked secrets, nav state & Return to Explorer
+    secret_env_keys = (
+        "AUTH0_CLIENT_SECRET",
+        "AUTH0_SECRET",
+        "CLOUDFLARE_API_TOKEN",
+        "CLOUDFLARE_D1_API_TOKEN",
+    )
+    forbidden_markers = ("BEGIN PRIVATE KEY", "AUTH0_CLIENT_SECRET=", "AUTH0_SECRET=", "CLOUDFLARE_API_TOKEN=")
+
+    for (width, height), theme in (((1440, 900), "dark"), ((375, 812), "light")):
+        checks_run += 1
+        vp_label = f"{width}x{height}"
+        context = browser.new_context(
+            viewport={"width": width, "height": height},
+            color_scheme=theme,
+        )
+        context.add_init_script(f"window.localStorage.setItem('shipmap-theme', '{theme}');")
+        page = context.new_page()
+        console_errors: list[str] = []
+        page_errors: list[str] = []
+        bad_responses: list[str] = []
+        attach_error_listeners(page, console_errors, page_errors, bad_responses)
+
+        try:
+            resp = page.goto(f"{base_url}/admin", wait_until="load", timeout=20000)
+            if resp is None or resp.status >= 400:
+                failures.append(
+                    CheckFailure(
+                        "AdminUnconfigured",
+                        "/admin",
+                        vp_label,
+                        theme,
+                        f"HTTP status {resp.status if resp else 'None'}",
+                    )
+                )
+                continue
+
+            card = page.locator("[data-testid='admin-unconfigured-card']")
+            card.wait_for(state="visible", timeout=10000)
+            card_text = card.inner_text()
+            for expected_label in (
+                "AUTH0_DOMAIN",
+                "AUTH0_CLIENT_ID",
+                "AUTH0_CLIENT_SECRET",
+                "AUTH0_SECRET",
+                "CLOUDFLARE_D1_REST",
+                "D1_OR_SQLITE_ACTIVE",
+                "Not Configured",
+            ):
+                if expected_label not in card_text:
+                    failures.append(
+                        CheckFailure(
+                            "AdminUnconfigured",
+                            "/admin",
+                            vp_label,
+                            theme,
+                            f"Missing expected status label {expected_label!r}",
+                        )
+                    )
+
+            html_content = page.content()
+            for marker in forbidden_markers:
+                if marker in html_content:
+                    failures.append(
+                        CheckFailure(
+                            "AdminSecretLeak",
+                            "/admin",
+                            vp_label,
+                            theme,
+                            f"Found forbidden secret marker {marker!r} in /admin HTML",
+                        )
+                    )
+            for key in secret_env_keys:
+                val = os.environ.get(key, "").strip()
+                if len(val) >= 6 and val in html_content:
+                    failures.append(
+                        CheckFailure(
+                            "AdminSecretLeak",
+                            "/admin",
+                            vp_label,
+                            theme,
+                            f"Environment secret {key} value leaked in /admin HTML",
+                        )
+                    )
+
+            explorer_link = page.locator("nav[aria-label='Primary navigation'] a[href='/']")
+            if explorer_link.get_attribute("aria-current") == "page":
+                failures.append(
+                    CheckFailure(
+                        "AdminNav",
+                        "/admin",
+                        vp_label,
+                        theme,
+                        "Explorer nav link must NOT have aria-current='page' on /admin",
+                    )
+                )
+
+            return_link = card.locator("a[href='/']", has_text="Return to Explorer")
+            return_link.wait_for(state="visible", timeout=5000)
+            return_link.click()
+            page.wait_for_url(f"{base_url}/", timeout=15000)
+            page.locator(".react-flow__node").first.wait_for(state="visible", timeout=10000)
+
+            if explorer_link.get_attribute("aria-current") != "page":
+                failures.append(
+                    CheckFailure(
+                        "AdminNav",
+                        "/",
+                        vp_label,
+                        theme,
+                        "Explorer nav link should have aria-current='page' after returning to /",
+                    )
+                )
+
+            if console_errors or page_errors or bad_responses:
+                failures.append(
+                    CheckFailure(
+                        "AdminErrors",
+                        "/admin",
+                        vp_label,
+                        theme,
+                        f"console={console_errors} page={page_errors} http={bad_responses}",
+                    )
+                )
+        finally:
+            page.close()
+            context.close()
+
+    return checks_run
+
+
 def run_all_checks(base_url: str) -> tuple[bool, dict[str, int], list[CheckFailure]]:
     failures: list[CheckFailure] = []
     coop_coep_count = verify_coop_coep_headers(base_url, failures)
@@ -1252,6 +1451,7 @@ def run_all_checks(base_url: str) -> tuple[bool, dict[str, int], list[CheckFailu
             review_checks = audit_daily_review(browser, base_url, failures)
             discussion_checks = audit_studio_discussion(browser, base_url, failures)
             account_dialog_checks = audit_account_dialog(browser, base_url, failures)
+            admin_checks = audit_admin_unconfigured(browser, base_url, failures)
             nojs_checks = audit_pure_docs_no_js(browser, base_url, failures)
         finally:
             browser.close()
@@ -1263,6 +1463,7 @@ def run_all_checks(base_url: str) -> tuple[bool, dict[str, int], list[CheckFailu
         "review_checks": review_checks,
         "discussion_checks": discussion_checks,
         "account_dialog_checks": account_dialog_checks,
+        "admin_checks": admin_checks,
         "nojs_docs_checks": nojs_checks,
     }
     return len(failures) == 0, stats, failures
@@ -1319,6 +1520,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             f"daily_review={stats['review_checks']} checks, "
             f"studio_discussion={stats['discussion_checks']} checks, "
             f"account_dialog={stats['account_dialog_checks']} checks, "
+            f"admin_unconfigured={stats['admin_checks']} checks, "
             f"nojs_docs={stats['nojs_docs_checks']} checks."
         )
         return 0

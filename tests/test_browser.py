@@ -20,12 +20,14 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from verify_browser import (  # noqa: E402
     AUDIT_ROUTES,
+    DOM_CLIPPING_AND_OVERFLOW_JS,
     NO_PROXY_OPENER,
     THEMES,
     VIEWPORTS,
     build_clean_env,
     find_free_port,
     get_expected_quiz_card_count,
+    http_get_body,
     http_get_headers,
     run_all_checks,
     start_web_server,
@@ -52,6 +54,7 @@ def test_verify_browser_suite_passes(live_server: str) -> None:
     assert stats["review_checks"] == 3
     assert stats["discussion_checks"] == 3
     assert stats["account_dialog_checks"] == 2
+    assert stats["admin_checks"] == 4
     assert stats["nojs_docs_checks"] == 8
 
 
@@ -886,4 +889,75 @@ def test_account_sync_dialog_guest_mode_zero_requests_and_export(live_server: st
             assert not bad_responses
         finally:
             context.close()
+            browser.close()
+
+
+def test_admin_graceful_unconfigured_mode_and_robots(live_server: str) -> None:
+    status, headers, body = http_get_body(f"{live_server}/api/auth/me")
+    assert status == 200
+    assert "no-store" in headers.get("cache-control", "").lower()
+    assert json.loads(body) == {
+        "configured": False,
+        "authenticated": False,
+        "user": None,
+    }
+
+    robots_status, _robots_headers, robots_body = http_get_body(f"{live_server}/robots.txt")
+    assert robots_status == 200
+    assert "Disallow: /admin" in robots_body
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-proxy-server"], env=build_clean_env())
+        try:
+            for idx, (width, height) in enumerate(VIEWPORTS):
+                theme = THEMES[idx % len(THEMES)]
+                context = browser.new_context(
+                    viewport={"width": width, "height": height},
+                    color_scheme=theme,
+                )
+                context.add_init_script(f"window.localStorage.setItem('shipmap-theme', '{theme}');")
+                page = context.new_page()
+                console_errors: list[str] = []
+                page_errors: list[str] = []
+                bad_responses: list[str] = []
+                page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+                page.on("pageerror", lambda e: page_errors.append(str(e)))
+                page.on(
+                    "response",
+                    lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None,
+                )
+                try:
+                    resp = page.goto(f"{live_server}/admin", wait_until="load", timeout=20000)
+                    assert resp is not None and resp.status == 200
+
+                    card = page.locator("[data-testid='admin-unconfigured-card']")
+                    card.wait_for(state="visible", timeout=10000)
+                    card_text = card.inner_text()
+                    assert "AUTH0_DOMAIN" in card_text
+                    assert "CLOUDFLARE_D1_REST" in card_text
+                    assert "Not Configured" in card_text
+
+                    html = page.content()
+                    assert "BEGIN PRIVATE KEY" not in html
+                    assert "AUTH0_CLIENT_SECRET=" not in html
+                    assert "AUTH0_SECRET=" not in html
+
+                    layout = page.evaluate(DOM_CLIPPING_AND_OVERFLOW_JS)
+                    assert not layout["overflow"], f"Overflow on /admin at {width}x{height}: {layout}"
+                    assert not layout["clipped"], f"Clipped labels on /admin at {width}x{height}: {layout['clipped']}"
+
+                    explorer_link = page.locator("nav[aria-label='Primary navigation'] a[href='/']")
+                    assert explorer_link.get_attribute("aria-current") != "page"
+
+                    card.locator("a[href='/']", has_text="Return to Explorer").click()
+                    page.wait_for_url(f"{live_server}/", timeout=15000)
+                    page.locator(".react-flow__node").first.wait_for(state="visible", timeout=10000)
+                    assert explorer_link.get_attribute("aria-current") == "page"
+
+                    assert not console_errors, f"Console errors on /admin ({width}x{height}): {console_errors}"
+                    assert not page_errors, f"Page errors on /admin ({width}x{height}): {page_errors}"
+                    assert not bad_responses, f"HTTP >= 400 on /admin ({width}x{height}): {bad_responses}"
+                finally:
+                    context.close()
+        finally:
             browser.close()

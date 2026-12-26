@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   verification-gates:
-    name: Verification Gates (Phase 1-4)
+    name: Verification Gates (Phase 1-4 + Batch B)
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -58,19 +58,22 @@ jobs:
       - name: "Gate 4: Build and verify deterministic ZIP exports"
         run: python scripts/export_content.py --verify
 
-      - name: "Gate 5: Run Python unit, content, studio, FastAPI & CLI tests"
-        run: pytest tests/test_tokens.py tests/test_content.py tests/test_exports.py tests/test_studio_content.py tests/test_api.py tests/test_cli.py
+      - name: "Gate 5: Run Python unit, content, studio, D1 sync, FastAPI & CLI tests"
+        run: pytest tests/test_tokens.py tests/test_content.py tests/test_exports.py tests/test_studio_content.py tests/test_api.py tests/test_cli.py tests/test_d1_sync.py
 
-      - name: "Gate 6: Typecheck web app"
+      - name: "Gate 6: Run Batch B security, Auth0, sync & admin unit tests"
+        run: node --test scripts/test_batch_b_security.mjs
+
+      - name: "Gate 7: Typecheck web app"
         run: npm --prefix apps/web run typecheck
 
-      - name: "Gate 7: Lint web app"
+      - name: "Gate 8: Lint web app"
         run: npm --prefix apps/web run lint
 
-      - name: "Gate 8: Build Next.js web app"
+      - name: "Gate 9: Build Next.js web app"
         run: npm --prefix apps/web run build
 
-      - name: "Gate 9: Anti-slop SARIF detect (impeccable)"
+      - name: "Gate 10: Anti-slop SARIF detect (impeccable)"
         run: |
           set +e
           npx --no-install impeccable detect --sarif apps/web/src/ > impeccable.sarif
@@ -117,7 +120,7 @@ jobs:
           print(f"impeccable SARIF gate passed (runs={len(data.get('runs', []))}, blocking=0).")
           PY
 
-      - name: "Gate 10: Playwright browser verification & E2E tests"
+      - name: "Gate 11: Playwright browser verification & E2E tests"
         run: |
           python scripts/verify_browser.py --start-server
           pytest tests/test_browser.py
