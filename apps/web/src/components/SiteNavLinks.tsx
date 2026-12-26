@@ -9,7 +9,8 @@ export function SiteNavLinks() {
   const isDocs = pathname === "/docs" || pathname.startsWith("/docs/");
   const isStudio = pathname === "/studio" || pathname.startsWith("/studio/");
   const isReview = pathname === "/review" || pathname.startsWith("/review/");
-  const isExplorer = !isDocs && !isStudio && !isReview;
+  const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isExplorer = !isDocs && !isStudio && !isReview && !isAdmin;
 
   return (
     <nav
