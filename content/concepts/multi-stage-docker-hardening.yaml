@@ -1,0 +1,34 @@
+id: multi-stage-docker-hardening
+title: Multi-Stage Dockerfiles & Non-Root Container Hardening
+license: CC-BY-4.0
+definition: >-
+  Multi-stage Docker builds separate heavy compiler toolchains into an intermediate
+  builder stage and copy only runtime artifacts into a minimal final stage.
+  Hardened production images pin base versions or SHA-256 digests, prefer COPY over
+  ADD, declare a non-root USER, and include an explicit HEALTHCHECK directive.
+tags:
+  - docker
+  - containers
+  - supply-chain
+  - devops
+sources:
+  - source_id: docker-multistage-docs
+    section: "Use Multi-stage Builds to Minimize Runtime Attack Surface"
+  - source_id: sre-book-google
+    section: "Chapter 18: Software Engineering in SRE & Reproducible Releases"
+quiz:
+  - id: docker-multistage-artifact-isolation
+    question: Why does isolating build compilers and package-manager caches in a builder stage improve container security and startup speed?
+    expected_answer: The final runtime image omits compilers, build headers, and temporary caches, drastically shrinking image size and reducing CVE attack surface.
+    explanation: Copying only compiled binaries or installed wheel artifacts via COPY --from=builder keeps production containers lean and deterministic.
+    common_misconception: Installing gcc or build-essential inside a single-stage Dockerfile and trying to apt-get purge them in a later layer, which leaves layers in image history.
+  - id: docker-non-root-user-directive
+    question: Why should the final Dockerfile stage declare a non-root USER before CMD or ENTRYPOINT?
+    expected_answer: Running the application as an unprivileged user limits blast radius if an attacker exploits an application vulnerability inside the container.
+    explanation: Without an explicit non-root USER directive, container processes default to UID 0 (root) inside the container namespace.
+    common_misconception: Assuming container isolation means running processes as UID 0 inside a container carries zero security risk.
+  - id: docker-pinned-base-digest
+    question: What reproducibility failure happens when a Dockerfile uses FROM python:latest or an untagged base image?
+    expected_answer: Floating tags change silently upstream, causing identical source commits to produce different runtime dependencies or breaking changes across builds.
+    explanation: Pinning explicit minor/patch tags or immutable @sha256 digests ensures builds are reproducible across CI runners and rollbacks.
+    common_misconception: Believing :latest represents a stable production baseline rather than a mutable pointer updated whenever upstream pushes.

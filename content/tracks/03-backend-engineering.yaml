@@ -2,7 +2,7 @@ id: 03-backend-engineering
 number: "03"
 title: Backend Engineering
 tagline: Production HTTP APIs, PostgreSQL transactions and indexing, idempotent webhooks, authentication, and telemetry.
-status: metadata_only
+status: active
 core_focus:
   - REST & OpenAPI contract design
   - PostgreSQL ACID isolation levels & B-tree/GIN indexing
@@ -15,12 +15,7 @@ primary_stack:
   - OpenTelemetry
 builds_on_tracks:
   - 00-foundation
-projects: []
-planned_projects:
-  - title: Idempotent Payments & Webhook Outbox Engine
-    summary: Build a transactional outbox and HMAC-verified webhook processor preventing double-charges under concurrent retries.
-    runtime_tier: cloud_sandbox
-  - title: High-Throughput Faceted Search & Pagination API
-    summary: Implement keyset cursor pagination and PostgreSQL GIN-indexed filtering with sub-50ms p95 latency.
-    runtime_tier: cloud_sandbox
+projects:
+  - idempotent-payments-webhooks
+planned_projects: []
 license: CC-BY-4.0

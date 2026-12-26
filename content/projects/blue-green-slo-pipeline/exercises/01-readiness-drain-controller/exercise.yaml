@@ -1,0 +1,28 @@
+id: blue-green-slo-pipeline/01-readiness-drain-controller
+slug: 01-readiness-drain-controller
+title: Blue/Green Readiness Gate & Graceful Drain Controller (Python)
+order: 1
+estimated_minutes: 90
+runtime_tier: local_cli
+concepts:
+  - blue-green-graceful-draining
+  - circuit-breaker-state
+  - http-idempotency
+try_first:
+  - Check why record_probe must reset ready_checks_passed to 0 immediately when a single probe fails.
+  - Trace why cutover must leave active_connections on the old slot in draining state until finish_request drains them to zero.
+scope_guardrails:
+  - Model slot health, routing, draining, and rollback deterministically in pure Python stdlib without Docker or socket daemons.
+  - Validate slot names strictly ('blue' or 'green') and reject duplicate or unknown request IDs cleanly.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_blue_green_router.py -v
+  rubric:
+    - Refuses cutover until the target slot passes min_ready_checks consecutive readiness probes.
+    - Tracks in-flight connections per slot so can_stop_slot returns False while draining active_connections > 0.
+    - Allows instant rollback only when the standby slot remains healthy, clearing draining on restoration.
+starter_files:
+  - blue_green_router.py
+test_files:
+  - test_blue_green_router.py
+license: CC-BY-4.0

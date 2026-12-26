@@ -1,0 +1,28 @@
+id: multi-tenant-rbac-tracker/02-sse-optimistic-event-log
+slug: 02-sse-optimistic-event-log
+title: Resumable SSE Stream & Optimistic Reconciliation (TypeScript)
+order: 2
+estimated_minutes: 95
+runtime_tier: local_cli
+concepts:
+  - server-sent-events-resumption
+  - http-idempotency
+  - circuit-breaker-state
+try_first:
+  - Inspect why replaySince must filter strictly by seq > lastEventId rather than >= when clients reconnect.
+  - Trace what happens if a server event arrives with an older seq than an issue's current lastSeq.
+scope_guardrails:
+  - Keep SSE serialization, replay filtering, and optimistic reconciliation in memory without sockets or DOM APIs.
+  - Use Node 22 erasable TypeScript syntax only (no enum, namespace, or constructor parameter properties).
+verification_spec:
+  mode: contract_tests
+  command: node --test tests/sse_sync.test.ts
+  rubric:
+    - formatSseFrame emits valid id/event/data SSE frames terminated by a blank line.
+    - replaySince handles null/empty Last-Event-ID, rejects negative/non-numeric IDs, and replays strictly newer events sorted by seq.
+    - OptimisticIssueStore deduplicates stale seq frames, reconciles matching clientMutationId, and rolls back failed mutations cleanly.
+starter_files:
+  - sse_sync.ts
+test_files:
+  - sse_sync.test.ts
+license: CC-BY-4.0

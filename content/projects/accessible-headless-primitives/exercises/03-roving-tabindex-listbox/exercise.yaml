@@ -1,0 +1,28 @@
+id: accessible-headless-primitives/03-roving-tabindex-listbox
+slug: 03-roving-tabindex-listbox
+title: Roving Tabindex & Typeahead Listbox Controller
+order: 3
+estimated_minutes: 95
+runtime_tier: wasm
+concepts:
+  - roving-tabindex-keyboard-nav
+  - aria-combobox-listbox-pattern
+  - aria-focus-trap-dialogs
+try_first:
+  - Verify why single-character repeated presses ('a', 'a') cycle through matching items while rapid multi-character presses ('a', 'p') match prefix 'ap'.
+  - Trace how focusedId recovers if the currently focused item becomes disabled via SET_ITEMS.
+scope_guardrails:
+  - Keep time deterministic by passing nowMs inside TYPE_CHAR events instead of calling Date.now().
+  - Ensure exactly one enabled item has tabIndex 0 whenever at least one enabled item exists.
+verification_spec:
+  mode: unit_tests
+  command: node --test tests/listbox_nav.test.ts
+  rubric:
+    - Only the active focusedId holds tabIndex 0 while all sibling items hold tabIndex -1.
+    - Vertical vs horizontal orientation gates arrow key direction, and Home/End jump to first/last enabled item.
+    - Timed typeahead cycles on single-char repeats and resets the buffer once typeaheadTimeoutMs elapses.
+starter_files:
+  - listbox_nav.ts
+test_files:
+  - listbox_nav.test.ts
+license: CC-BY-4.0

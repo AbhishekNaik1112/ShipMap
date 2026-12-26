@@ -1,0 +1,27 @@
+id: idempotent-payments-webhooks
+track_id: 03-backend-engineering
+title: Idempotent Payments & Webhook Delivery Engine
+difficulty: intermediate
+estimated_hours: 10
+runtime_tier: cloud_sandbox
+stack:
+  - Python 3.11+
+  - SQLite
+  - HMAC-SHA256
+  - pytest
+builds_on:
+  - sql-expense-ledger
+first_pass: Build an ACID idempotency-key ledger with SHA-256 payload fingerprinting, add a transactional outbox and exponential-backoff relay worker, and finish with a constant-time HMAC webhook verifier supporting secret rotation.
+final_capstone: Combine idempotent request claiming, atomic domain-and-outbox writes, and replay-safe HMAC webhook verification into a resilient payment event pipeline.
+read_and_investigate:
+  - repo: stripe/stripe-python
+    url: https://github.com/stripe/stripe-python
+    target_paths:
+      - stripe/_webhook.py
+      - stripe/_request_options.py
+    focus_question: How does stripe-python structure t= and multi-v1 signature headers, constant-time digest checks, and timestamp replay tolerances?
+exercises:
+  - 01-idempotency-key-ledger
+  - 02-transactional-outbox-worker
+  - 03-hmac-webhook-verifier
+license: CC-BY-4.0

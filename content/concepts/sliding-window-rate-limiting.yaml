@@ -1,0 +1,33 @@
+id: sliding-window-rate-limiting
+title: Sliding Window Counter Rate Limiting
+license: CC-BY-4.0
+definition: >-
+  A sliding window counter approximates a rolling request window by combining
+  the previous fixed bucket count weighted by the remaining overlap fraction
+  with the current fixed bucket count. It eliminates fixed-window boundary
+  double-burst spikes while keeping memory per key at O(1) two-counter state.
+tags:
+  - rate-limiting
+  - algorithms
+  - scalability
+sources:
+  - source_id: ddia-kleppmann
+    section: "Chapter 1: Reliable, Scalable, and Maintainable Applications"
+  - source_id: rfc-6585-status
+    section: "Section 4: 429 Too Many Requests & Retry-After"
+quiz:
+  - id: swc-boundary-spike
+    question: What flaw in fixed-window counters does the sliding window counter algorithm solve?
+    expected_answer: Fixed windows allow twice the configured limit across a window boundary when bursts land right before and right after reset.
+    explanation: Weighting the previous window's count by the overlap percentage carries recent burst pressure smoothly across the boundary.
+    common_misconception: Resetting counters cleanly at each minute boundary is harmless because the average per minute stays equal to the limit.
+  - id: swc-memory-tradeoff
+    question: Why is a sliding window counter often preferred over a sliding window log for high-throughput API gateways?
+    expected_answer: A sliding window counter stores only two integer counts and window timestamps per key (O(1) space), whereas a log stores every timestamp.
+    explanation: Keeping every request timestamp in memory grows linearly with limit size and requires sorting or pruning large lists per check.
+    common_misconception: Believing sliding window counters require storing every individual request timestamp inside the bucket state.
+  - id: swc-stale-pruning
+    question: When an in-memory sliding window limiter serves transient client keys, why must expired window entries be pruned?
+    expected_answer: Without pruning entries older than two windows, inactive client keys accumulate indefinitely and cause unbounded memory growth.
+    explanation: Once two full windows have elapsed since a key's last activity, both current and previous weights are zero so the entry can be evicted safely.
+    common_misconception: Assuming expired keys consume negligible memory in long-running services with millions of ephemeral IP or token keys.

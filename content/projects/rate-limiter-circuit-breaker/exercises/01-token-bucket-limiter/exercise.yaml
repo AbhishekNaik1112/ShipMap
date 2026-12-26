@@ -1,0 +1,28 @@
+id: rate-limiter-circuit-breaker/01-token-bucket-limiter
+slug: 01-token-bucket-limiter
+title: Deterministic Per-Key Token Bucket Limiter
+order: 1
+estimated_minutes: 90
+runtime_tier: wasm
+concepts:
+  - token-bucket-rate-limiting
+  - exponential-backoff-jitter
+  - http-idempotency
+try_first:
+  - Derive the exact formula for retry_after_seconds when remaining tokens are less than cost at refill_rate tokens/second.
+  - Trace what happens if elapsed time between two requests is slightly negative due to a custom test clock or large enough to exceed capacity.
+scope_guardrails:
+  - Use Python standard library only; do not introduce Redis clients or background refill threads.
+  - Keep all refill arithmetic deterministic via the injected clock callable.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_token_bucket.py -v
+  rubric:
+    - Each key starts with a full bucket equal to capacity and refills lazily up to capacity.
+    - Rejected requests do not deduct tokens and return an accurate positive retry_after_seconds delay.
+    - Requests with cost <= 0 or cost > capacity are handled safely according to contract without corrupting bucket state.
+starter_files:
+  - token_bucket.py
+test_files:
+  - test_token_bucket.py
+license: CC-BY-4.0

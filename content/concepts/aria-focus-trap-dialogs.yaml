@@ -1,0 +1,33 @@
+id: aria-focus-trap-dialogs
+title: ARIA Modal Dialog & Focus Trap State Machine
+license: CC-BY-4.0
+definition: >-
+  An accessible modal dialog traps keyboard Tab navigation within its interactive
+  elements, closes cleanly on Escape when permitted, marks background content
+  inert or aria-hidden, and restores focus to the originating trigger element when
+  dismissed so keyboard and screen-reader users never lose their place.
+tags:
+  - accessibility
+  - aria
+  - state-machine
+sources:
+  - source_id: wai-aria-apg
+    section: "Dialog (Modal) Pattern — Keyboard Interaction & Focus Management"
+  - source_id: repo-radix-primitives
+    section: "packages/react/dialog & packages/react/focus-scope"
+quiz:
+  - id: dlg-restore-trigger-focus
+    question: Why must a modal dialog record the trigger element before opening and restore focus to it upon closing?
+    expected_answer: Restoring focus returns keyboard and screen-reader users to their exact prior position in the page rather than dropping focus at document body.
+    explanation: Losing focus forces keyboard users to Tab from the top of the page again to continue their workflow after dismissing a modal.
+    common_misconception: Simply hiding the dialog DOM node is sufficient because browsers automatically return focus to the last clicked button.
+  - id: dlg-empty-focusables
+    question: How should Tab and Shift+Tab behave when a modal dialog contains zero focusable child controls?
+    expected_answer: Focus must remain trapped on the dialog container itself rather than escaping into background elements behind the backdrop.
+    explanation: Setting tabindex=-1 on the dialog container ensures focus has a valid fallback target inside the modal boundary.
+    common_misconception: Allowing Tab to fall through to the underlying page whenever no buttons exist inside the open modal.
+  - id: dlg-modal-aria-attrs
+    question: Which ARIA attributes communicate a modal dialog's role, modality, and accessible name to assistive technologies?
+    expected_answer: role="dialog", aria-modal="true", and aria-labelledby (or aria-label) pointing to the dialog title element.
+    explanation: Without role="dialog" and aria-modal="true", screen readers may continue browsing background landmarks instead of treating the overlay as modal.
+    common_misconception: Relying solely on CSS z-index and fixed positioning to convey modal boundaries to screen readers.

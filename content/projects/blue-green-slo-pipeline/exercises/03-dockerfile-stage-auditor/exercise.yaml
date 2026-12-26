@@ -1,0 +1,28 @@
+id: blue-green-slo-pipeline/03-dockerfile-stage-auditor
+slug: 03-dockerfile-stage-auditor
+title: Multi-Stage Dockerfile & Supply-Chain Hardening Auditor (Python)
+order: 3
+estimated_minutes: 85
+runtime_tier: local_cli
+concepts:
+  - multi-stage-docker-hardening
+  - atomic-file-writes
+  - tool-validation-guardrails
+try_first:
+  - Parse multi-stage FROM ... AS <stage> blocks while resolving line continuations (\) before checking instructions.
+  - Check why USER root in the final stage must fail DF003 even if an earlier builder stage declared a non-root USER.
+scope_guardrails:
+  - Implement static Dockerfile parsing and rule checks in pure Python stdlib without invoking a Docker daemon.
+  - Support rules DF001 (unpinned base), DF002 (single-stage build tools), DF003 (root final stage), DF004 (ADD usage), and DF005 (missing HEALTHCHECK).
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_dockerfile_auditor.py -v
+  rubric:
+    - Flags unpinned or :latest FROM images (DF001) while allowing pinned tags, @sha256 digests, scratch, and stage aliases.
+    - Flags single-stage Dockerfiles installing gcc/build-essential/cargo/pip wheel (DF002) and final stages without non-root USER (DF003).
+    - Reports zero findings on a hardened multi-stage non-root Dockerfile with HEALTHCHECK and COPY.
+starter_files:
+  - dockerfile_auditor.py
+test_files:
+  - test_dockerfile_auditor.py
+license: CC-BY-4.0

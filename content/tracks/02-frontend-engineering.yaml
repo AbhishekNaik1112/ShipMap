@@ -2,7 +2,7 @@ id: 02-frontend-engineering
 number: "02"
 title: Frontend Engineering
 tagline: Accessible semantic UI primitives, predictable state machines, rendering performance, and design-token systems.
-status: metadata_only
+status: active
 core_focus:
   - Semantic HTML & WCAG AA / APCA accessibility
   - Headless component patterns & keyboard navigation
@@ -15,12 +15,7 @@ primary_stack:
   - Playwright
 builds_on_tracks:
   - 00-foundation
-projects: []
-planned_projects:
-  - title: Accessible Headless Combobox & Dialog Primitives
-    summary: Engineer keyboard-first ARIA combobox and focus-trapped dialog primitives tested across screen-reader and Playwright checks.
-    runtime_tier: wasm
-  - title: Virtualized 100k-Row Data Grid
-    summary: Implement windowed row/column virtualization with stable sticky headers, sorting, and zero layout thrashing at 60fps.
-    runtime_tier: wasm
+projects:
+  - accessible-headless-primitives
+planned_projects: []
 license: CC-BY-4.0

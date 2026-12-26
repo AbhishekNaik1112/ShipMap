@@ -1,0 +1,28 @@
+id: rate-limiter-circuit-breaker/03-adaptive-concurrency-breaker
+slug: 03-adaptive-concurrency-breaker
+title: AIMD Adaptive Concurrency Limiter & Circuit Breaker
+order: 3
+estimated_minutes: 100
+runtime_tier: wasm
+concepts:
+  - adaptive-concurrency-limits
+  - circuit-breaker-state
+  - exponential-backoff-jitter
+try_first:
+  - Trace how AIMD adjusts concurrency limit when latency exceeds target_rtt versus when an upstream returns 503 vs 404.
+  - Verify how a lease object must release its in-flight slot even when user code raises an exception.
+scope_guardrails:
+  - Implement deterministic AIMD and 3-state circuit breaker logic using Python stdlib only.
+  - Do not couple the limiter to HTTP sockets or asyncio event loops.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_concurrency_breaker.py -v
+  rubric:
+    - Breaker starts closed, trips open after failure_threshold transient failures, and ignores client_error outcomes.
+    - Half-Open admits at most half_open_max_probes concurrent probes and closes on consecutive successes or reopens on transient failure.
+    - AIMD grows limit additively on fast successes and shrinks multiplicatively on slow completions or transient overload, clamped within [min_limit, max_limit].
+starter_files:
+  - concurrency_breaker.py
+test_files:
+  - test_concurrency_breaker.py
+license: CC-BY-4.0

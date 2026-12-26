@@ -1,0 +1,28 @@
+id: multi-tenant-rbac-tracker/03-idempotent-usage-meter
+slug: 03-idempotent-usage-meter
+title: Atomic Idempotent Usage Metering & Quota Ledger (Python)
+order: 3
+estimated_minutes: 90
+runtime_tier: local_cli
+concepts:
+  - idempotent-usage-metering
+  - sql-transactions-acid
+  - sql-indexing-btree
+try_first:
+  - Explain why usage_events must store a payload_hash alongside (tenant_id, idempotency_key).
+  - Verify how BEGIN IMMEDIATE transactions serialize quota checks and balance increments in SQLite.
+scope_guardrails:
+  - Use Python stdlib sqlite3, hashlib, and dataclasses only without external ORM libraries.
+  - Reject non-positive unit amounts and empty keys before opening a write transaction.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_usage_meter.py -v
+  rubric:
+    - Retrying the same (tenant_id, idempotency_key, metric, units) returns deduplicated=True without double-charging quota.
+    - Reusing an idempotency_key with different metric or units raises IdempotencyConflictError.
+    - Exceeding tenant quota raises QuotaExceededError and leaves used_units and usage_events completely unchanged.
+starter_files:
+  - usage_meter.py
+test_files:
+  - test_usage_meter.py
+license: CC-BY-4.0

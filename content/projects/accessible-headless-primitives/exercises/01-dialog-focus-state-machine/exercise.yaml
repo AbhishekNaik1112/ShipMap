@@ -1,0 +1,28 @@
+id: accessible-headless-primitives/01-dialog-focus-state-machine
+slug: 01-dialog-focus-state-machine
+title: Modal Dialog Focus Trap & Restoration State Machine
+order: 1
+estimated_minutes: 90
+runtime_tier: wasm
+concepts:
+  - aria-focus-trap-dialogs
+  - roving-tabindex-keyboard-nav
+  - aria-combobox-listbox-pattern
+try_first:
+  - Trace what happens when a user presses Shift+Tab on the first focusable button inside an open modal.
+  - Check what activeFocusId should become if a modal opens with zero focusable child elements.
+scope_guardrails:
+  - Keep the state machine pure TypeScript with zero DOM globals (window, document) so tests run directly in Node 22.
+  - Use erasable TypeScript syntax only (no enum, namespace, or constructor parameter properties).
+verification_spec:
+  mode: unit_tests
+  command: node --test tests/dialog_machine.test.ts
+  rubric:
+    - Opening records triggerId and focuses initialFocusId (if valid) or the first focusable element or dialogId fallback.
+    - Tab and Shift+Tab wrap circularly within focusableIds while open and stay on dialogId when focusableIds is empty.
+    - Closing via Escape (when closeOnEscape is true) or CLOSE restores focus to triggerId and sets backgroundAriaHidden to false.
+starter_files:
+  - dialog_machine.ts
+test_files:
+  - dialog_machine.test.ts
+license: CC-BY-4.0

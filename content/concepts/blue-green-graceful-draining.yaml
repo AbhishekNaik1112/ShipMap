@@ -1,0 +1,34 @@
+id: blue-green-graceful-draining
+title: Blue/Green Cutover, Readiness Probes & Graceful Draining
+license: CC-BY-4.0
+definition: >-
+  Blue/green deployment maintains two parallel environment slots (blue and green)
+  and switches live traffic only after the standby slot passes consecutive readiness
+  probes. After cutover, the previously active slot drains in-flight requests to zero
+  before shutdown while remaining ready for instant rollback.
+tags:
+  - deployment
+  - blue-green
+  - sre
+  - reliability
+sources:
+  - source_id: kubernetes-probes-docs
+    section: "Define Readiness Probes & Graceful Pod Termination"
+  - source_id: release-it-nygard
+    section: "Chapter 14: Handling Versions & Zero-Downtime Deployments"
+quiz:
+  - id: bg-readiness-before-cutover
+    question: Why must a blue/green controller require consecutive readiness probe passes before routing production traffic to the target slot?
+    expected_answer: A single transient 200 response can occur before caches or connection pools warm up, whereas consecutive passes confirm sustained readiness.
+    explanation: Enforcing min_ready_checks and refusing cutover to an unhealthy slot prevents blackholing user requests during rollout.
+    common_misconception: Switching load balancer traffic immediately upon container process start without verifying readiness checks.
+  - id: bg-drain-in-flight-connections
+    question: Why should the old slot remain running in draining state after traffic cuts over to the new slot?
+    expected_answer: Existing in-flight requests still bound to the old slot need time to complete cleanly before the old processes are stopped.
+    explanation: Stopping a slot while active_connections > 0 aborts open HTTP requests with 502 errors; waiting until active_connections reaches zero guarantees zero-downtime cutovers.
+    common_misconception: Terminating the blue instances the same millisecond DNS or router weights point to green.
+  - id: bg-instant-rollback-standby
+    question: What condition must hold before a blue/green controller executes an instant rollback to the standby slot?
+    expected_answer: The standby slot must still report healthy readiness so rollback does not move traffic onto a broken or stopped environment.
+    explanation: Keeping the previous healthy slot warm during a post-deploy bake window enables sub-second rollback without rebuilding artifacts.
+    common_misconception: Destroying the standby slot immediately after cutover or rolling back blindly even if the standby slot failed health checks.

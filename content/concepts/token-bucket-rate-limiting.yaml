@@ -1,0 +1,33 @@
+id: token-bucket-rate-limiting
+title: Token Bucket Rate Limiting
+license: CC-BY-4.0
+definition: >-
+  A token bucket rate limiter models request capacity as a bucket holding up to B
+  tokens that refills continuously at rate R tokens per second. Each incoming
+  request consumes cost tokens; if enough tokens exist the request proceeds,
+  otherwise it is rejected with a calculated retry delay without blocking.
+tags:
+  - rate-limiting
+  - resilience
+  - algorithms
+sources:
+  - source_id: rfc-6585-status
+    section: "Section 4: 429 Too Many Requests"
+  - source_id: release-it-nygard
+    section: "Chapter 5: Stability Patterns — Shedding Load"
+quiz:
+  - id: tb-burst-vs-average
+    question: How do bucket capacity and refill rate separately govern traffic in a token bucket rate limiter?
+    expected_answer: Bucket capacity bounds the maximum instantaneous burst size, while the refill rate caps the sustained long-term request throughput.
+    explanation: A full bucket lets a caller spend up to capacity tokens immediately, after which requests can only succeed at the steady refill rate.
+    common_misconception: Assuming refill rate alone controls burstiness ignores that a large capacity allows short traffic spikes up to the full bucket size.
+  - id: tb-lazy-refill-clock
+    question: Why do production token buckets compute refilled tokens lazily on access instead of running a background timer thread per key?
+    expected_answer: Lazy refill calculates elapsed monotonic time since the last request, avoiding per-key timer overhead and scaling cleanly to millions of keys.
+    explanation: Storing last_refill_at and multiplying elapsed monotonic seconds by refill_rate is O(1) per request and works deterministically in tests.
+    common_misconception: Spawning a background ticker to add tokens every millisecond wastes CPU and creates lock contention across inactive client keys.
+  - id: tb-oversized-cost
+    question: What should happen when a single request asks for more tokens than the bucket's maximum capacity?
+    expected_answer: Reject the request immediately without deducting partial tokens or letting the bucket balance go negative.
+    explanation: Since the bucket can never accumulate more than capacity tokens, draining partial tokens or creating debt corrupts subsequent valid callers.
+    common_misconception: Allowing negative token balances on oversized requests starves normal single-token requests for an unbounded recovery period.

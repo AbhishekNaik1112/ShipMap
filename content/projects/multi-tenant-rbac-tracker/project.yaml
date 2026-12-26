@@ -1,0 +1,29 @@
+id: multi-tenant-rbac-tracker
+track_id: 04-fullstack-engineering
+title: Multi-Tenant RBAC Issue Tracker & Usage Metering
+difficulty: advanced
+estimated_hours: 12
+runtime_tier: local_cli
+stack:
+  - TypeScript
+  - Node.js 22
+  - Python 3.11+
+  - SQLite
+  - Server-Sent Events
+builds_on:
+  - accessible-headless-primitives
+  - idempotent-payments-webhooks
+first_pass: Enforce tenant-first RBAC policies in TypeScript, reconcile optimistic UI state against resumable SSE streams, and meter tenant usage idempotently in SQLite.
+final_capstone: Combine multi-tenant RBAC guards, Last-Event-ID stream resumption, and atomic quota metering into an auditable fullstack core with zero cross-tenant leaks or double-billing.
+read_and_investigate:
+  - repo: calcom/cal.com
+    url: https://github.com/calcom/cal.com
+    target_paths:
+      - packages/trpc/server/routers/viewer/teams/_router.ts
+      - packages/prisma/schema.prisma
+    focus_question: How does Cal.com bind team/organization membership checks to every tRPC procedure before reading or mutating tenant-scoped records?
+exercises:
+  - 01-tenant-rbac-policy-guard
+  - 02-sse-optimistic-event-log
+  - 03-idempotent-usage-meter
+license: CC-BY-4.0

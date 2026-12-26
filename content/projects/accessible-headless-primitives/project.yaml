@@ -1,0 +1,27 @@
+id: accessible-headless-primitives
+track_id: 02-frontend-engineering
+title: Accessible Headless Component Primitives & State Machine
+difficulty: intermediate
+estimated_hours: 9
+runtime_tier: wasm
+stack:
+  - TypeScript
+  - Node 22 Test Runner
+  - WAI-ARIA 1.2
+  - State Machines
+builds_on:
+  - cli-http-task-runner
+first_pass: Build a modal dialog focus-trap state machine, add an editable ARIA 1.2 combobox navigation reducer, and finish with a roving-tabindex listbox supporting multi-select and timed typeahead.
+final_capstone: Deliver a zero-dependency TypeScript headless accessibility primitive suite enforcing WAI-ARIA APG keyboard contracts, focus restoration, and disabled-item skipping.
+read_and_investigate:
+  - repo: radix-ui/primitives
+    url: https://github.com/radix-ui/primitives
+    target_paths:
+      - packages/react/focus-scope/src/focus-scope.tsx
+      - packages/react/roving-focus/src/roving-focus-group.tsx
+    focus_question: How does Radix separate headless focus-management state transitions and roving-tabindex recovery from DOM element rendering?
+exercises:
+  - 01-dialog-focus-state-machine
+  - 02-aria-combobox-navigation
+  - 03-roving-tabindex-listbox
+license: CC-BY-4.0

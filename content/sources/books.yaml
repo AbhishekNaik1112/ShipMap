@@ -321,3 +321,239 @@ sources:
       - Andrew Kane
     year: 2025
     url: https://github.com/pgvector/pgvector-python
+
+  - id: sre-book-google
+    type: book
+    title: "Site Reliability Engineering: How Google Runs Production Systems"
+    authors:
+      - Betsy Beyer
+      - Chris Jones
+      - Jennifer Petoff
+      - Niall Richard Murphy
+    year: 2016
+    isbn: "978-1491929124"
+    publisher: O'Reilly Media
+    url: https://sre.google/sre-book/table-of-contents/
+
+  - id: sre-workbook-google
+    type: book
+    title: "The Site Reliability Workbook: Practical Ways to Implement SRE"
+    authors:
+      - Betsy Beyer
+      - Niall Richard Murphy
+      - David K. Rensin
+      - Kent Kawahara
+      - Stephen Thorne
+    year: 2018
+    isbn: "978-1492029502"
+    publisher: O'Reilly Media
+    url: https://sre.google/workbook/table-of-contents/
+
+  - id: growing-oo-software-tests
+    type: book
+    title: "Growing Object-Oriented Software, Guided by Tests"
+    authors:
+      - Steve Freeman
+      - Nat Pryce
+    year: 2009
+    isbn: "978-0321503626"
+    publisher: Addison-Wesley Professional
+    url: https://www.informit.com/store/growing-object-oriented-software-guided-by-tests-9780321503626
+
+  - id: web-scalability-ejsmont
+    type: book
+    title: Web Scalability for Startup Engineers
+    authors:
+      - Artur Ejsmont
+    year: 2015
+    isbn: "978-0071843652"
+    publisher: McGraw-Hill Education
+    url: https://www.mhprofessional.com/web-scalability-for-startup-engineers-9780071843652-usa
+
+  - id: whatwg-sse-spec
+    type: official_doc
+    title: "HTML Living Standard: Server-Sent Events"
+    authors:
+      - WHATWG Contributors
+    year: 2025
+    url: https://html.spec.whatwg.org/multipage/server-sent-events.html
+
+  - id: openapi-spec-3-1
+    type: official_doc
+    title: OpenAPI Specification v3.1.0
+    authors:
+      - OpenAPI Initiative
+    year: 2021
+    url: https://spec.openapis.org/oas/v3.1.0.html
+
+  - id: docker-multistage-docs
+    type: official_doc
+    title: Docker Build Multi-stage Builds Documentation
+    authors:
+      - Docker Inc.
+    year: 2025
+    url: https://docs.docker.com/build/building/multi-stage/
+
+  - id: kubernetes-probes-docs
+    type: official_doc
+    title: "Kubernetes Documentation: Configure Liveness, Readiness and Startup Probes"
+    authors:
+      - Cloud Native Computing Foundation
+    year: 2025
+    url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+
+  - id: prometheus-alerting-docs
+    type: official_doc
+    title: Prometheus Alerting Rules Documentation
+    authors:
+      - Prometheus Authors
+    year: 2025
+    url: https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/
+
+  - id: playwright-network-docs
+    type: official_doc
+    title: "Playwright Documentation: Mock APIs & HAR Replay"
+    authors:
+      - Microsoft Playwright Team
+    year: 2025
+    url: https://playwright.dev/docs/mock
+
+  - id: sandhu-rbac-1996
+    type: paper
+    title: Role-Based Access Control Models
+    authors:
+      - Ravi S. Sandhu
+      - Edward J. Coyne
+      - Hal L. Feinstein
+      - Charles E. Youman
+    year: 1996
+    url: https://csrc.nist.gov/publications/detail/journal-article/1996/role-based-access-control-models
+
+  - id: claessen-quickcheck-2000
+    type: paper
+    title: "QuickCheck: A Lightweight Tool for Random Testing of Haskell Programs"
+    authors:
+      - Koen Claessen
+      - John Hughes
+    year: 2000
+    url: https://dl.acm.org/doi/10.1145/351240.351266
+
+  - id: repo-calcom
+    type: codebase
+    title: calcom/cal.com
+    authors:
+      - Cal.com Contributors
+    year: 2025
+    url: https://github.com/calcom/cal.com
+
+  - id: repo-playwright
+    type: codebase
+    title: microsoft/playwright
+    authors:
+      - Microsoft Corporation
+      - Playwright Contributors
+    year: 2025
+    url: https://github.com/microsoft/playwright
+
+  - id: repo-hypothesis
+    type: codebase
+    title: HypothesisWorks/hypothesis
+    authors:
+      - David R. MacIver
+      - Hypothesis Contributors
+    year: 2025
+    url: https://github.com/HypothesisWorks/hypothesis
+
+  - id: repo-prometheus
+    type: codebase
+    title: prometheus/prometheus
+    authors:
+      - Prometheus Authors
+    year: 2025
+    url: https://github.com/prometheus/prometheus
+
+  - id: microservices-patterns-richardson
+    type: book
+    title: "Microservices Patterns: With examples in Java"
+    authors:
+      - Chris Richardson
+    year: 2018
+    isbn: "978-1617294549"
+    publisher: Manning Publications
+    url: https://microservices.io/book
+
+  - id: rfc-6585-status
+    type: rfc
+    title: "RFC 6585: Additional HTTP Status Codes"
+    authors:
+      - Mark Nottingham
+      - Roy T. Fielding
+    year: 2012
+    url: https://www.rfc-editor.org/rfc/rfc6585
+
+  - id: rfc-2104-hmac
+    type: rfc
+    title: "RFC 2104: HMAC: Keyed-Hashing for Message Authentication"
+    authors:
+      - Hugo Krawczyk
+      - Mihir Bellare
+      - Ran Canetti
+    year: 1997
+    url: https://www.rfc-editor.org/rfc/rfc2104
+
+  - id: wai-aria-apg
+    type: official_doc
+    title: "WAI-ARIA Authoring Practices Guide (APG)"
+    authors:
+      - W3C Web Accessibility Initiative
+    year: 2024
+    url: https://www.w3.org/WAI/ARIA/apg/
+
+  - id: wai-aria-12
+    type: official_doc
+    title: "Accessible Rich Internet Applications (WAI-ARIA) 1.2"
+    authors:
+      - W3C Accessible Rich Internet Applications Working Group
+    year: 2023
+    url: https://www.w3.org/TR/wai-aria-1.2/
+
+  - id: stripe-idempotency-docs
+    type: official_doc
+    title: "Stripe API Reference: Idempotent Requests"
+    authors:
+      - Stripe Inc.
+    year: 2025
+    url: https://docs.stripe.com/api/idempotent_requests
+
+  - id: stripe-webhooks-docs
+    type: official_doc
+    title: "Stripe Webhooks Signature Verification Documentation"
+    authors:
+      - Stripe Inc.
+    year: 2025
+    url: https://docs.stripe.com/webhooks/signature
+
+  - id: repo-netflix-concurrency-limits
+    type: codebase
+    title: Netflix/concurrency-limits
+    authors:
+      - Netflix OSS Contributors
+    year: 2024
+    url: https://github.com/Netflix/concurrency-limits
+
+  - id: repo-radix-primitives
+    type: codebase
+    title: radix-ui/primitives
+    authors:
+      - WorkOS / Radix UI Contributors
+    year: 2025
+    url: https://github.com/radix-ui/primitives
+
+  - id: repo-stripe-python
+    type: codebase
+    title: stripe/stripe-python
+    authors:
+      - Stripe Inc.
+      - Stripe Python Contributors
+    year: 2025
+    url: https://github.com/stripe/stripe-python

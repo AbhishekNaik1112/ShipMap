@@ -1,0 +1,28 @@
+id: accessible-headless-primitives/02-aria-combobox-navigation
+slug: 02-aria-combobox-navigation
+title: ARIA Combobox Filtering & Active-Descendant Reducer
+order: 2
+estimated_minutes: 90
+runtime_tier: wasm
+concepts:
+  - aria-combobox-listbox-pattern
+  - roving-tabindex-keyboard-nav
+  - aria-focus-trap-dialogs
+try_first:
+  - Walk through ArrowDown and ArrowUp on a filtered list where the first and last options are disabled.
+  - Check what aria-activedescendant must equal when the popup is closed versus open with no enabled matches.
+scope_guardrails:
+  - Keep all transitions pure and immutable using erasable TypeScript syntax only.
+  - Do not assume DOM focus ever leaves the text input during option navigation.
+verification_spec:
+  mode: unit_tests
+  command: node --test tests/combobox_machine.test.ts
+  rubric:
+    - Typing filters options case-insensitively and activates the first enabled match.
+    - ArrowDown, ArrowUp, Home, and End skip disabled options cleanly and wrap across enabled options.
+    - Enter commits the active option and closes the popup; Escape closes the popup and clears aria-activedescendant while preserving inputValue.
+starter_files:
+  - combobox_machine.ts
+test_files:
+  - combobox_machine.test.ts
+license: CC-BY-4.0

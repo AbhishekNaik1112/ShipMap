@@ -1,0 +1,33 @@
+id: adaptive-concurrency-limits
+title: Adaptive Concurrency Limits (AIMD)
+license: CC-BY-4.0
+definition: >-
+  Adaptive concurrency limiting dynamically adjusts the maximum number of
+  in-flight requests using Additive Increase / Multiplicative Decrease (AIMD)
+  feedback from observed latency or saturation errors. Pairing AIMD with a
+  circuit breaker isolates failing dependencies while preventing queue buildup.
+tags:
+  - concurrency
+  - resilience
+  - load-shedding
+sources:
+  - source_id: repo-netflix-concurrency-limits
+    section: "AIMDLimit & Gradient2Limit concurrency control"
+  - source_id: release-it-nygard
+    section: "Chapter 5: Stability Patterns — Load Shedding & Backpressure"
+quiz:
+  - id: acl-concurrency-vs-rps
+    question: Why is limiting concurrent in-flight requests often safer than a static requests-per-second limit when downstream latency degrades?
+    expected_answer: By Little's Law, if downstream latency spikes 10x, a fixed RPS limit causes 10x more queued requests in flight, exhausting worker pools.
+    explanation: Bounding concurrency automatically throttles admission rate as response time rises, keeping upstream queue depth bounded.
+    common_misconception: A static requests-per-second cap prevents thread-pool and connection-pool exhaustion even when downstream responses slow down.
+  - id: acl-aimd-asymmetry
+    question: Why does AIMD increase the concurrency limit additively on healthy completions but decrease it multiplicatively on overload?
+    expected_answer: Additive increases probe spare capacity cautiously, while multiplicative backoff sheds excess load rapidly before queues spiral out of control.
+    explanation: Fast backoff clears queueing delay quickly whereas slow linear growth avoids oscillating right back into saturation.
+    common_misconception: Using symmetric step sizes for increases and decreases reacts too slowly during overload spikes and causes thrashing.
+  - id: acl-lease-release
+    question: What happens if a caller acquires an in-flight concurrency lease and raises an exception without releasing it?
+    expected_answer: The leaked lease permanently consumes one concurrency slot until the limiter eventually rejects all new traffic.
+    explanation: In-flight counters must always be decremented in a finally block or context manager regardless of success or failure.
+    common_misconception: Only releasing concurrency permits on successful responses and leaving failed requests uncounted.

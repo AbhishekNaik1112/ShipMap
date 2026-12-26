@@ -1,0 +1,28 @@
+id: idempotent-payments-webhooks/02-transactional-outbox-worker
+slug: 02-transactional-outbox-worker
+title: Transactional Outbox & Exponential-Backoff Relay Worker
+order: 2
+estimated_minutes: 100
+runtime_tier: cloud_sandbox
+concepts:
+  - transactional-outbox-pattern
+  - sql-transactions-acid
+  - exponential-backoff-jitter
+try_first:
+  - Verify why writing to payments and outbox_events in one SQLite transaction prevents lost events if the process crashes right after commit.
+  - Trace how next_attempt_at and dead_letter transitions prevent poison-pill events from starving healthy outbox rows.
+scope_guardrails:
+  - Use Python stdlib sqlite3 and deterministic clock injection; do not use time.sleep or external message brokers.
+  - Ensure failed atomic inserts leave zero partial rows in either payments or outbox_events.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_outbox_relay.py -v
+  rubric:
+    - create_payment_with_outbox commits both payments and outbox_events atomically or rolls back both on failure.
+    - Relay claims due pending events in FIFO order, marks delivered on success, and schedules exponential backoff on transient failures.
+    - Events reaching max_attempts transition to dead_letter and are no longer claimed by subsequent relay runs.
+starter_files:
+  - outbox_relay.py
+test_files:
+  - test_outbox_relay.py
+license: CC-BY-4.0

@@ -1,0 +1,34 @@
+id: contract-property-e2e-harness
+track_id: 08-qa-sdet
+title: OpenAPI Contract, Property-Based & Resilient E2E Test Harness
+difficulty: intermediate
+estimated_hours: 10
+runtime_tier: local_cli
+stack:
+  - Python 3.11+
+  - TypeScript
+  - Node.js 22
+  - OpenAPI 3.1
+  - HAR 1.2
+builds_on:
+  - accessible-headless-primitives
+  - idempotent-payments-webhooks
+first_pass: Validate HTTP responses against OpenAPI 3.1 component schemas, build a seeded property-based shrinker in pure Python, and replay HAR fixtures deterministically in TypeScript.
+final_capstone: Assemble a three-layer QA gate covering API schema drift detection, minimal counterexample shrinking, and fail-closed E2E network mocking.
+read_and_investigate:
+  - repo: microsoft/playwright
+    url: https://github.com/microsoft/playwright
+    target_paths:
+      - packages/playwright-core/src/client/network.ts
+      - packages/playwright-core/src/client/harRouter.ts
+    focus_question: How does Playwright's HAR router match request URLs and headers while isolating browser tests from live network variance?
+  - repo: HypothesisWorks/hypothesis
+    url: https://github.com/HypothesisWorks/hypothesis
+    target_paths:
+      - hypothesis-python/src/hypothesis/internal/conjecture/shrinker.py
+    focus_question: How does Hypothesis order shrinking passes so failing counterexamples reduce cleanly to minimal inputs?
+exercises:
+  - 01-openapi-schema-contract-checker
+  - 02-property-based-invariant-fuzzer
+  - 03-resilient-network-mock-har
+license: CC-BY-4.0

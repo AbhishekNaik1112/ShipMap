@@ -1,0 +1,34 @@
+id: deterministic-har-network-mocking
+title: Deterministic HAR Network Mocking & Flake Elimination
+license: CC-BY-4.0
+definition: >-
+  Deterministic HAR network mocking replays recorded HTTP Archive (HAR) request
+  and response pairs inside end-to-end tests without hitting live upstream APIs.
+  Canonical URL query normalization, sequential stateful entry replay, and fail-closed
+  unmatched request handling eliminate network flake and silent test drift.
+tags:
+  - e2e
+  - mocking
+  - har
+  - qa
+sources:
+  - source_id: playwright-network-docs
+    section: "Mocking with HAR Files & Route Interception"
+  - source_id: growing-oo-software-tests
+    section: "Chapter 22: Constructing Complex Test Data & Stubbing External Services"
+quiz:
+  - id: har-mock-method-query-matching
+    question: Why should a HAR mock router canonicalize query parameter ordering when matching URLs?
+    expected_answer: Clients may serialize query keys like '?b=2&a=1' differently from the recorded '?a=1&b=2', so sorting query parameters avoids brittle false misses.
+    explanation: Canonicalizing pathname and sorted query pairs matches semantically identical GET requests while still distinguishing different parameter values.
+    common_misconception: Matching full URL strings verbatim without normalizing query order or ignoring optional strictQueryOrder rules.
+  - id: har-mock-sequence-replay
+    question: How should a HAR router handle multiple recorded entries for the same HTTP method and URL?
+    expected_answer: It should replay matching entries sequentially in recorded archive order so polling or create-then-fetch flows observe realistic state progression.
+    explanation: Returning the first matching entry forever breaks tests that poll a job endpoint transitioning from 'pending' to 'complete'.
+    common_misconception: Always returning entries[0] for a URL regardless of how many times the endpoint was invoked during the test flow.
+  - id: har-mock-unmatched-fail-closed
+    question: Why must a deterministic E2E mock router fail closed on unmatched requests rather than passing them through to the internet?
+    expected_answer: Allowing unmatched requests to hit live external hosts reintroduces network flake, rate limits, and nondeterministic data into CI runs.
+    explanation: Failing immediately with a clear unmatched method/URL error surfaces missing test fixtures during development instead of masking broken requests.
+    common_misconception: Falling back to live network requests whenever a HAR fixture lookup misses, which makes tests pass locally and fail offline in CI.

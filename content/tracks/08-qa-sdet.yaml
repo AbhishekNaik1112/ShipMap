@@ -2,7 +2,7 @@ id: 08-qa-sdet
 number: "08"
 title: QA / Automation QA (SDET)
 tagline: Risk-based test architecture, resilient E2E browser automation, API contract verification, property-based fuzzing, and load testing.
-status: metadata_only
+status: active
 core_focus:
   - Resilient Playwright E2E & deterministic network mocking
   - OpenAPI schema & consumer-driven contract testing
@@ -17,12 +17,7 @@ builds_on_tracks:
   - 00-foundation
   - 02-frontend-engineering
   - 03-backend-engineering
-projects: []
-planned_projects:
-  - title: Resilient Playwright E2E & HAR Network-Mocking Suite
-    summary: Author zero-flake Playwright end-to-end tests using accessibility locators, trace artifacts, and deterministic API route mocks.
-    runtime_tier: local_cli
-  - title: OpenAPI Contract & Property-Based Fuzzing Gate
-    summary: Validate REST endpoints against OpenAPI schemas with generated edge-case payloads to catch serialization and validation drift.
-    runtime_tier: cloud_sandbox
+projects:
+  - contract-property-e2e-harness
+planned_projects: []
 license: CC-BY-4.0

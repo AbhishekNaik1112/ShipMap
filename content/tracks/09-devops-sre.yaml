@@ -2,7 +2,7 @@ id: 09-devops-sre
 number: "09"
 title: DevOps / SRE / Platform
 tagline: Reproducible container builds, CI/CD release gates, Infrastructure as Code, observability pipelines, and SLO error-budget alerting.
-status: metadata_only
+status: active
 core_focus:
   - Multi-stage minimal Dockerfiles & supply-chain hygiene
   - Zero-downtime deployment & rollback pipelines
@@ -16,12 +16,7 @@ primary_stack:
 builds_on_tracks:
   - 00-foundation
   - 03-backend-engineering
-projects: []
-planned_projects:
-  - title: Zero-Downtime Blue/Green Deployment & Healthcheck Pipeline
-    summary: Automate container image builds, readiness probes, smoke tests, and instant traffic-cutover rollback in CI.
-    runtime_tier: local_cli
-  - title: SLO Error-Budget & Multi-Window Burn-Rate Alerting Lab
-    summary: Instrument an HTTP service with RED metrics and configure Prometheus multi-window burn-rate alerts to eliminate alert fatigue.
-    runtime_tier: local_cli
+projects:
+  - blue-green-slo-pipeline
+planned_projects: []
 license: CC-BY-4.0

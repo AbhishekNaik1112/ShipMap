@@ -1,0 +1,28 @@
+id: contract-property-e2e-harness/03-resilient-network-mock-har
+slug: 03-resilient-network-mock-har
+title: Deterministic HAR Network Mock Router (TypeScript)
+order: 3
+estimated_minutes: 90
+runtime_tier: local_cli
+concepts:
+  - deterministic-har-network-mocking
+  - http-idempotency
+  - test-gated-diff-verification
+try_first:
+  - Canonicalize query parameter ordering so ?b=2&a=1 matches recorded ?a=1&b=2 unless strictQueryOrder is true.
+  - Ensure sequential matching advances through multiple recorded HAR responses for the same endpoint.
+scope_guardrails:
+  - Implement HAR matching and replay over in-memory HarArchive objects without opening sockets.
+  - Use Node 22 erasable TypeScript syntax only (no enum, namespace, or constructor parameter properties).
+verification_spec:
+  mode: contract_tests
+  command: node --test tests/har_mock_router.test.ts
+  rubric:
+    - Replays matching HAR responses sequentially in archive order and resets consumption cleanly via reset().
+    - Normalizes response header keys to lowercase and strips volatile hop-by-hop headers (content-length, transfer-encoding, date).
+    - Fails closed by throwing explicit Errors on unmatched or exhausted HAR entries.
+starter_files:
+  - har_mock_router.ts
+test_files:
+  - har_mock_router.test.ts
+license: CC-BY-4.0

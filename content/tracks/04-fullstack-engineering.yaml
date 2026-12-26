@@ -2,7 +2,7 @@ id: 04-fullstack-engineering
 number: "04"
 title: Fullstack Engineering
 tagline: End-to-end type safety, real-time server-sent updates, multi-tenant authorization, and background job workflows.
-status: metadata_only
+status: active
 core_focus:
   - End-to-end schema contracts across client and API
   - Real-time SSE / WebSocket state synchronization
@@ -16,12 +16,7 @@ primary_stack:
 builds_on_tracks:
   - 02-frontend-engineering
   - 03-backend-engineering
-projects: []
-planned_projects:
-  - title: Real-Time Multi-Tenant Issue Tracker with RBAC
-    summary: Ship an end-to-end issue board with optimistic updates, Server-Sent Events sync, and row-level role authorization.
-    runtime_tier: local_cli
-  - title: Usage-Metered Asset Workspace
-    summary: Build presigned S3-compatible uploads, background thumbnail jobs, and idempotent quota enforcement across workspaces.
-    runtime_tier: local_cli
+projects:
+  - multi-tenant-rbac-tracker
+planned_projects: []
 license: CC-BY-4.0

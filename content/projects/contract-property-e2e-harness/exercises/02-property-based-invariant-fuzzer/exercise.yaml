@@ -1,0 +1,28 @@
+id: contract-property-e2e-harness/02-property-based-invariant-fuzzer
+slug: 02-property-based-invariant-fuzzer
+title: Seeded Property-Based Fuzzer & Shrinker (Python Stdlib)
+order: 2
+estimated_minutes: 95
+runtime_tier: local_cli
+concepts:
+  - property-based-shrinking-invariants
+  - deterministic-eval-sandboxing
+  - test-gated-diff-verification
+try_first:
+  - Design shrink_list so it deletes elements toward min_len first and then shrinks individual integers toward zero.
+  - Ensure check_property isolates PRNG state with random.Random(seed) rather than mutating global random state.
+scope_guardrails:
+  - Implement generators, shrinkers, and check_property using Python stdlib random and dataclasses only (no hypothesis dependency).
+  - Bound shrinking iterations with max_shrink_steps so pathological predicates always terminate cleanly.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_invariant_fuzzer.py -v
+  rubric:
+    - Re-running check_property with the same seed reproduces identical generated inputs and shrunk counterexamples.
+    - Shrinking reduces failing lists and integers to minimal failing counterexamples within max_shrink_steps.
+    - Predicate exceptions and False returns are both captured as PropertyFailure counterexamples.
+starter_files:
+  - invariant_fuzzer.py
+test_files:
+  - test_invariant_fuzzer.py
+license: CC-BY-4.0

@@ -1,0 +1,28 @@
+id: idempotent-payments-webhooks/01-idempotency-key-ledger
+slug: 01-idempotency-key-ledger
+title: ACID Idempotency Key Ledger & Payload Fingerprinting
+order: 1
+estimated_minutes: 100
+runtime_tier: cloud_sandbox
+concepts:
+  - stripe-style-idempotency-keys
+  - sql-transactions-acid
+  - http-idempotency
+try_first:
+  - Trace what happens if two identical POST /payments requests arrive concurrently before the first one finishes.
+  - Check why canonical JSON key sorting is required before computing the SHA-256 request fingerprint.
+scope_guardrails:
+  - Use Python standard library sqlite3, hashlib, and json only.
+  - Release failed in_progress claims cleanly so transient downstream handler errors remain safely retryable.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_payment_idempotency.py -v
+  rubric:
+    - Same key with identical canonical payload replays the stored payment result without invoking handler again.
+    - Same key with different payload raises IdempotencyConflictError; concurrent in-progress key raises IdempotencyInProgressError.
+    - Handler exceptions delete the in-progress claim so subsequent retries succeed cleanly, and expired keys can be purged.
+starter_files:
+  - payment_idempotency.py
+test_files:
+  - test_payment_idempotency.py
+license: CC-BY-4.0
