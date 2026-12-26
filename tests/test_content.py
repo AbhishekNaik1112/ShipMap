@@ -58,35 +58,28 @@ def test_seed_inventory_completeness_and_metadata_tracks() -> None:
     }
     expected_active = {
         "00-foundation": 2,
+        "01-core-sde": 1,
+        "02-frontend-engineering": 1,
+        "03-backend-engineering": 1,
+        "04-fullstack-engineering": 1,
         "05-genai-engineering": 2,
         "06-ai-first-coding": 1,
         "07-benchmark-engineering": 2,
-    }
-    expected_metadata = {
-        "01-core-sde",
-        "02-frontend-engineering",
-        "03-backend-engineering",
-        "04-fullstack-engineering",
-        "08-qa-sdet",
-        "09-devops-sre",
+        "08-qa-sdet": 1,
+        "09-devops-sre": 1,
     }
 
-    assert set(tracks) == set(expected_active) | expected_metadata
+    assert set(tracks) == set(expected_active)
 
     for tid, min_projects in expected_active.items():
         tr = tracks[tid]
         assert tr["status"] == "active"
+        assert tr["planned_projects"] == []
         assert len(tr["projects"]) >= min_projects
         for pid in tr["projects"]:
             proj = _load_yaml(CONTENT_DIR / "projects" / pid / "project.yaml")
             assert proj["track_id"] == tid
             assert len(proj["exercises"]) >= 3, f"Project {pid} must have >= 3 exercises"
-
-    for tid in expected_metadata:
-        tr = tracks[tid]
-        assert tr["status"] == "metadata_only"
-        assert tr["projects"] == []
-        assert len(tr["planned_projects"]) >= 1
 
 
 def test_sources_registry_has_real_isbns_and_https_urls() -> None:

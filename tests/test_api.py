@@ -904,15 +904,16 @@ async def test_fsrs_queue_lapse_and_sync(
     monkeypatch: pytest.MonkeyPatch,
     migrated_template_db: Path,
 ) -> None:
+    total_cards = len(list((CONTENT_DIR / "concepts").glob("*.yaml"))) * 3
     db_path = tmp_path / "fsrs_queue_sync.db"
     async with _open_api_client(db_path, monkeypatch, template_db=migrated_template_db) as client:
         await _register_and_login(client, "fsrs_sync_user")
 
-        # Global queue -> 72 total cards; scoped concept -> 3 cards; unknown concept -> 404
+        # Global queue -> dynamic total cards (concepts * 3); scoped concept -> 3 cards; unknown concept -> 404
         q_all = await client.get("/api/v1/me/review/queue?limit=20")
         assert q_all.status_code == 200
-        assert q_all.json()["total_cards"] == 72
-        assert q_all.json()["new_count"] == 72
+        assert q_all.json()["total_cards"] == total_cards
+        assert q_all.json()["new_count"] == total_cards
         assert len(q_all.json()["items"]) == 20
 
         q_concept = await client.get("/api/v1/me/review/queue?concept_id=atomic-file-writes")
@@ -1519,11 +1520,12 @@ async def test_fsrs_fresh_device_empty_sync_pulls_non_due_cards(
         assert rated_card["state"] == "review"
         assert rated_card["scheduled_days"] >= 1
 
-        # Queue omits future-due cards, leaving 71 new cards
+        # Queue omits future-due cards, leaving (total_cards - 1) new cards
+        total_cards = len(list((CONTENT_DIR / "concepts").glob("*.yaml"))) * 3
         queue = await client.get("/api/v1/me/review/queue?limit=200")
         assert queue.status_code == 200
         assert queue.json()["due_count"] == 0
-        assert queue.json()["new_count"] == 71
+        assert queue.json()["new_count"] == total_cards - 1
 
         # Fresh device calls POST /api/v1/me/review/sync with {"cards": []}
         # Must return all persisted user cards including non-due future cards

@@ -19,9 +19,13 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from verify_browser import (  # noqa: E402
+    AUDIT_ROUTES,
     NO_PROXY_OPENER,
+    THEMES,
+    VIEWPORTS,
     build_clean_env,
     find_free_port,
+    get_expected_quiz_card_count,
     http_get_headers,
     run_all_checks,
     start_web_server,
@@ -43,7 +47,7 @@ def test_verify_browser_suite_passes(live_server: str) -> None:
     ok, stats, failures = run_all_checks(live_server)
     assert ok, "Browser verification failures:\n" + "\n".join(f.format() for f in failures)
     assert stats["coop_coep_routes"] == 5
-    assert stats["responsive_matrix_checks"] == 64  # 2 themes * 4 viewports * 8 routes
+    assert stats["responsive_matrix_checks"] == len(THEMES) * len(VIEWPORTS) * len(AUDIT_ROUTES)
     assert stats["explorer_checks"] == 8
     assert stats["review_checks"] == 3
     assert stats["discussion_checks"] == 3
@@ -322,12 +326,20 @@ def test_studio_navigation_and_launcher_index(live_server: str) -> None:
             page.wait_for_url("**/studio/cli-http-task-runner/01-atomic-task-store", timeout=15000)
             page.locator("[data-testid='studio-workbench']").wait_for(state="visible", timeout=10000)
 
-            # 3. /studio launcher index lists all 7 projects and 21 exercises cleanly
+            # 3. /studio launcher index lists all curriculum projects and exercises cleanly
+            project_dirs = [
+                p for p in (REPO_ROOT / "content" / "projects").iterdir() if p.is_dir()
+            ]
+            expected_projects = len(project_dirs)
+            expected_exercises = sum(
+                len((yaml.safe_load((p / "project.yaml").read_text(encoding="utf-8")) or {}).get("exercises", []))
+                for p in project_dirs
+            )
             page.goto(f"{live_server}/studio", wait_until="load", timeout=20000)
             assert page.locator("h1").first.inner_text().strip() == "Focus Studio"
             studio_index = page.locator("section[aria-label='Studio projects and exercises']")
-            assert studio_index.locator("article").count() == 7
-            assert studio_index.locator("a", has_text="Open in Studio").count() == 21
+            assert studio_index.locator("article").count() == expected_projects
+            assert studio_index.locator("a", has_text="Open in Studio").count() == expected_exercises
             dims = page.evaluate("() => ({ sw: document.documentElement.scrollWidth, vw: window.innerWidth })")
             assert dims["sw"] <= dims["vw"] + 1
 
@@ -519,7 +531,7 @@ def test_studio_byo_pdf_drawer_zero_upload_and_invert_toggle(live_server: str) -
 
             books_data = yaml.safe_load((REPO_ROOT / "content/sources/books.yaml").read_text(encoding="utf-8"))
             expected_book_count = sum(1 for src in books_data["sources"] if src.get("type") == "book")
-            assert expected_book_count == 8
+            assert expected_book_count >= 8
 
             book_select = dialog.locator("#byo-pdf-book-select")
             assert book_select.locator("option").count() == expected_book_count
@@ -687,10 +699,13 @@ def test_daily_review_keyboard_shortcuts_ime_guard_and_all_ratings(live_server: 
         )
 
         try:
+            expected_total_cards = get_expected_quiz_card_count()
+            expected_after_four = str(expected_total_cards - 4)
+
             resp = page.goto(f"{live_server}/review", wait_until="load", timeout=20000)
             assert resp is not None and resp.status == 200
             page.locator("[data-testid='review-total-count']").wait_for(state="visible", timeout=10000)
-            assert page.locator("[data-testid='review-total-count']").inner_text().strip() == "72"
+            assert page.locator("[data-testid='review-total-count']").inner_text().strip() == str(expected_total_cards)
             assert page.locator("[data-testid='review-sync-mode-badge']").inner_text().strip() == "Guest Offline Mode"
 
             # Verify predicted intervals for a new card (1m, 5m, 10m, 6d)
@@ -728,11 +743,11 @@ def test_daily_review_keyboard_shortcuts_ime_guard_and_all_ratings(live_server: 
                     str(idx), timeout=5000
                 )
 
-            expect(page.locator("[data-testid='review-new-count']")).to_have_text("68", timeout=5000)
+            expect(page.locator("[data-testid='review-new-count']")).to_have_text(expected_after_four, timeout=5000)
             page.wait_for_timeout(300)
             page.reload(wait_until="load", timeout=20000)
             expect(page.locator("[data-testid='review-reviewed-count']")).to_have_text("4", timeout=10000)
-            expect(page.locator("[data-testid='review-new-count']")).to_have_text("68", timeout=5000)
+            expect(page.locator("[data-testid='review-new-count']")).to_have_text(expected_after_four, timeout=5000)
 
             assert not console_errors
             assert not page_errors

@@ -19,9 +19,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Iterable
 
+import yaml
 from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+CONTENT_DIR = REPO_ROOT / "content"
 
 PROXY_ENV_KEYS: tuple[str, ...] = (
     "http_proxy",
@@ -47,6 +49,7 @@ THEMES: tuple[str, ...] = ("light", "dark")
 AUDIT_ROUTES: tuple[str, ...] = (
     "/",
     "/tracks/00-foundation/cli-http-task-runner",
+    "/tracks/01-core-sde/rate-limiter-circuit-breaker",
     "/docs",
     "/docs/projects/grounded-hybrid-rag",
     "/review",
@@ -54,6 +57,14 @@ AUDIT_ROUTES: tuple[str, ...] = (
     "/studio/cli-http-task-runner/01-atomic-task-store",
     "/studio/sql-expense-ledger/01-normalized-ledger-schema",
 )
+
+
+def get_expected_quiz_card_count() -> int:
+    total = 0
+    for path in sorted((CONTENT_DIR / "concepts").glob("*.yaml")):
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        total += len(data.get("quiz", []))
+    return total
 
 COOP_COEP_ISOLATED_ROUTES: tuple[str, ...] = (
     "/studio",
@@ -605,11 +616,10 @@ def audit_interactive_explorer(browser: Browser, base_url: str, failures: list[C
                 failures.append(
                     CheckFailure("Explorer", "/", vp_label, "dark", "Track 01 button did not become aria-pressed=true")
                 )
-            meta_preview = page.locator("section[aria-label='Track summary preview']")
-            meta_preview.wait_for(state="visible", timeout=5000)
-            if "Planned — Track Metadata" not in meta_preview.inner_text():
+            preview.wait_for(state="visible", timeout=5000)
+            if "Rate Limiter & Circuit Breaker Library" not in preview.inner_text():
                 failures.append(
-                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 01 metadata preview did not render")
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 01 preview did not display Rate Limiter & Circuit Breaker Library")
                 )
 
             # Return to Track 00 for Graph/Table + Project/Exercise selection checks
@@ -741,6 +751,9 @@ def audit_daily_review(browser: Browser, base_url: str, failures: list[CheckFail
     attach_error_listeners(page, console_errors, page_errors, bad_responses)
 
     try:
+        expected_total_cards = get_expected_quiz_card_count()
+        expected_after_one = expected_total_cards - 1
+
         checks_run += 1
         resp = page.goto(f"{base_url}/review", wait_until="load", timeout=20000)
         if resp is None or resp.status >= 400:
@@ -757,14 +770,14 @@ def audit_daily_review(browser: Browser, base_url: str, failures: list[CheckFail
 
         total_el = page.locator("[data-testid='review-total-count']")
         total_el.wait_for(state="visible", timeout=10000)
-        if total_el.inner_text().strip() != "72":
+        if total_el.inner_text().strip() != str(expected_total_cards):
             failures.append(
                 CheckFailure(
                     "DailyReview",
                     "/review",
                     vp_label,
                     "dark",
-                    f"Expected 72 total review cards, got {total_el.inner_text().strip()!r}",
+                    f"Expected {expected_total_cards} total review cards, got {total_el.inner_text().strip()!r}",
                 )
             )
 
@@ -780,7 +793,7 @@ def audit_daily_review(browser: Browser, base_url: str, failures: list[CheckFail
                 )
             )
 
-        # Verify concept filter scopes down to 3 cards and restores 72
+        # Verify concept filter scopes down to 3 cards and restores expected_total_cards
         checks_run += 1
         concept_select = page.locator("[data-testid='review-concept-filter']")
         option_values = concept_select.locator("option").evaluate_all(
@@ -804,14 +817,14 @@ def audit_daily_review(browser: Browser, base_url: str, failures: list[CheckFail
                     )
                 )
             concept_select.select_option("all")
-            if total_el.inner_text().strip() != "72":
+            if total_el.inner_text().strip() != str(expected_total_cards):
                 failures.append(
                     CheckFailure(
                         "DailyReview",
                         "/review",
                         vp_label,
                         "dark",
-                        f"Expected 72 cards after resetting filter, got {total_el.inner_text().strip()!r}",
+                        f"Expected {expected_total_cards} cards after resetting filter, got {total_el.inner_text().strip()!r}",
                     )
                 )
 
@@ -846,14 +859,14 @@ def audit_daily_review(browser: Browser, base_url: str, failures: list[CheckFail
             "() => document.querySelector('[data-testid=\"review-reviewed-count\"]')?.textContent?.trim() === '1'",
             timeout=5000,
         )
-        if new_el.inner_text().strip() != "71":
+        if new_el.inner_text().strip() != str(expected_after_one):
             failures.append(
                 CheckFailure(
                     "DailyReview",
                     "/review",
                     vp_label,
                     "dark",
-                    f"Expected new count '71' after rating 1 card, got {new_el.inner_text().strip()!r}",
+                    f"Expected new count '{expected_after_one}' after rating 1 card, got {new_el.inner_text().strip()!r}",
                 )
             )
 
@@ -864,14 +877,14 @@ def audit_daily_review(browser: Browser, base_url: str, failures: list[CheckFail
             "() => document.querySelector('[data-testid=\"review-reviewed-count\"]')?.textContent?.trim() === '1'",
             timeout=5000,
         )
-        if reviewed_el.inner_text().strip() != "1" or new_el.inner_text().strip() != "71":
+        if reviewed_el.inner_text().strip() != "1" or new_el.inner_text().strip() != str(expected_after_one):
             failures.append(
                 CheckFailure(
                     "DailyReviewPersistence",
                     "/review",
                     vp_label,
                     "dark",
-                    f"Expected persisted reviewed=1/new=71 after reload, got reviewed={reviewed_el.inner_text().strip()!r}, new={new_el.inner_text().strip()!r}",
+                    f"Expected persisted reviewed=1/new={expected_after_one} after reload, got reviewed={reviewed_el.inner_text().strip()!r}, new={new_el.inner_text().strip()!r}",
                 )
             )
 

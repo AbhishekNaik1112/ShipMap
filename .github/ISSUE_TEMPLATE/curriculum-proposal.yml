@@ -1,0 +1,71 @@
+name: Curriculum Proposal
+description: Propose a new ShipMap project, exercise, concept, or vetted human-authored source improvement.
+title: "[Curriculum]: "
+labels: ["curriculum"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for proposing a curriculum improvement to ShipMap!
+        Remember: **AI does not teach on ShipMap** — proposals must center on real buildable deliverables, automated verification, and vetted human-authored sources.
+  - type: dropdown
+    id: track
+    attributes:
+      label: Target Track (00-09)
+      options:
+        - "00-foundation"
+        - "01-core-sde"
+        - "02-frontend-engineering"
+        - "03-backend-engineering"
+        - "04-fullstack-engineering"
+        - "05-genai-engineering"
+        - "06-ai-first-coding"
+        - "07-benchmark-engineering"
+        - "08-qa-sdet"
+        - "09-devops-sre"
+    validations:
+      required: true
+  - type: dropdown
+    id: proposal_type
+    attributes:
+      label: Proposal Type
+      options:
+        - New Project (3+ sequential exercises)
+        - New Exercise in Existing Project
+        - New Concept & 3-Item Diagnostic Quiz
+        - Vetted Source Addition / Correction
+    validations:
+      required: true
+  - type: textarea
+    id: deliverable
+    attributes:
+      label: Concrete Deliverable & Exercise Breakdown
+      description: Describe the portfolio-grade project or exercise, prerequisite edges (`builds_on`), and how it will be verified automatically (`pytest`, `node --test`, `shipmap-cli`).
+      placeholder: |
+        - Project / Exercise slug:
+        - Runtime tier (`wasm` | `cloud_sandbox` | `local_cli`):
+        - Prerequisite projects (`builds_on`):
+        - Exercise sequence & automated test assertions:
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Vetted Human-Authored Sources
+      description: List real books (with ISBN-10/13 + publisher), RFCs, official specifications, peer-reviewed papers, or real production open-source repos (`read_and_investigate`).
+      placeholder: |
+        - Book / RFC / Doc title, author(s), year, ISBN (if book), HTTPS URL
+        - Real OSS repo for Read & Investigate (owner/repo + target paths)
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope_guardrails
+    attributes:
+      label: Scope & Quality Confirmation
+      options:
+        - label: Strictly within applied software / AI / QA / SRE engineering (no OS kernels, device drivers, bare-metal firmware, or assembly).
+          required: true
+        - label: Zero copyrighted textbook hosting, zero synthetic citations, and zero AI tutor features.
+          required: true
+        - label: Comfortable contributing curriculum content under CC BY 4.0.
+          required: true

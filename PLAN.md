@@ -1,9 +1,10 @@
 # ShipMap — Delivery Plan
 
-**Current Execution Target:** **Phase 3 Complete** (FastAPI Backend, Auth, Guest-to-Account Sync, FSRS Daily Review & Discussions — stopping for user review before Phase 4).
+**Current Execution Target:** **Phase 4 Complete** (Tier 3 `shipmap-cli`, Full 10-Track Curriculum Rollout, Community Contribution Workflow & Web/CI Parity).
 **Phase 1:** **Complete** (`main` at `06a4d65`, live on Vercel).
 **Phase 2:** **Complete** (`main` at `da1f169`, live on Vercel).
-**Phase 4:** Planned roadmap — **pending user review** after Phase 3 verification.
+**Phase 3:** **Complete** (`main` at `ba82b62`, live on Vercel).
+**Phase 4:** **Complete** (10 active tracks, 13 flagship projects, 39 exercises, `shipmap-cli`, and community contribution workflow).
 
 ---
 
@@ -62,7 +63,7 @@
 
 ---
 
-## Phase 3: FastAPI Backend, Auth, Guest-to-Account Sync, FSRS Daily Review & Discussions (Complete — Pending Final Review)
+## Phase 3: FastAPI Backend, Auth, Guest-to-Account Sync, FSRS Daily Review & Discussions (Complete — `main` @ `ba82b62`)
 
 ### Milestone 1 (M1): FastAPI Backend, 8-Table Schema & REST API (`apps/api/`)
 - Implemented the FastAPI backend (`Python 3.11+`, async SQLAlchemy 2.0, Pydantic v2, PostgreSQL 16 via `asyncpg` with `aiosqlite` zero-config local dev/testing, `redis>=5.0` with async-safe in-memory fallback when `REDIS_URL` is unset, Argon2id password hashing via `argon2-cffi`).
@@ -86,6 +87,19 @@
 - Extended `scripts/verify_browser.py` and `tests/test_browser.py` to audit `/review` across all 4 viewports (`375px`, `768px`, `1024px`, `1440px`) and light/dark themes, plus interactive checks for `/review` (`Space` + `1`–`4` persistence), Studio `Discussion` tab, and `Account` dialog backup export.
 - Added comprehensive FastAPI backend tests (`tests/test_api.py`) and updated `PLAN.md` and `README.md`.
 
-## Phase 4: Tier 3 `shipmap-cli` & Full 10-Track Expansion (Pending User Review)
-- Full `packages/cli/` (`shipmap-cli`) for Docker, Playwright, k6, and local LLM eval harnesses with signed verification receipts.
-- Complete project authoring for Tracks `01`–`04`, `08`, and `09`, plus community curriculum contribution workflows.
+## Phase 4: Tier 3 `shipmap-cli`, Full 10-Track Expansion & Community Workflow (Complete)
+
+### Milestone 1 (M1): Tier 3 Local CLI Companion (`packages/cli/` — `shipmap-cli`)
+- Built installable `shipmap-cli` (`packages/cli/pyproject.toml`, entry point `shipmap = "shipmap_cli.cli:main"`) with `list`, `init`, `test`/`verify`, and `submit` subcommands.
+- Implemented deterministic `test_suite_hash` (with CRLF/LF normalization) and `.shipmap.json` manifest tamper detection on `verify` and `submit`, plus structured runner adapters (`pytest`, `node --test`, Docker, Playwright, k6, and local LLM eval harnesses without storing or transmitting user LLM API keys).
+- Implemented canonical HMAC-SHA256 receipt signing matching `/api/v1/cli/verify` (with `CLI_RECEIPT_SECRET` and `CLI_SIGNING_SECRET` alias support in `apps/api/app/config.py`) and `--dry-run` payload inspection, verified by `tests/test_cli.py`.
+
+### Milestone 2 (M2): Full 10-Track Curriculum Expansion (`content/`)
+- Activated all 6 remaining tracks (`01-core-sde`, `02-frontend-engineering`, `03-backend-engineering`, `04-fullstack-engineering`, `08-qa-sdet`, `09-devops-sre`) to `status: active`, bringing ShipMap to **10 active tracks, 13 flagship projects, and 39 exercises**.
+- Authored runnable starter code, automated test suites (`pytest` / `node --test`), `read_and_investigate` real OSS codebase prompts, atomic concepts with 3-question diagnostic quizzes, and vetted human-authored sources in `content/sources/books.yaml`.
+- Validated zero DAG cycles across tracks and projects (`scripts/validate_content.py`) and regenerated deterministic `shipmap-markdown.zip` and `shipmap-obsidian.zip` exports (`scripts/export_content.py --verify`).
+
+### Milestone 3 (M3): Community Contribution Workflow, Web Parity & CI/Test Sync
+- Authored [`CONTRIBUTING.md`](./CONTRIBUTING.md), [`.github/PULL_REQUEST_TEMPLATE.md`](./.github/PULL_REQUEST_TEMPLATE.md), and [`.github/ISSUE_TEMPLATE/curriculum-proposal.yml`](./.github/ISSUE_TEMPLATE/curriculum-proposal.yml) documenting the 4-tier hierarchy, source vetting, and verification gates.
+- Mapped all 6 newly activated projects and 18 exercises in `apps/web/src/lib/studio-content.ts`, aligned `LocalCliPanel.tsx` with `shipmap init` / `shipmap verify` / `shipmap submit --dry-run`, removed hardcoded `72`-card / Phase 1 labels in `/review` and `/docs`, and scaled `DailyReviewWorkbench.tsx` remote queue fetching cleanly within API limits.
+- Updated `.github/workflows/ci.yml` (installing `packages/cli[test]` and running `tests/test_cli.py`), `tests/test_content.py`, `tests/test_studio_content.py`, `tests/test_api.py`, `scripts/verify_browser.py`, and `tests/test_browser.py` for full 10-track dynamic coverage.
