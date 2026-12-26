@@ -1,15 +1,30 @@
 [project]
 name = "shipmap-api"
-version = "0.1.0"
-description = "ShipMap FastAPI backend (Phase 3 placeholder scaffold)"
+version = "0.2.0"
+description = "ShipMap FastAPI backend (Phase 3: PostgreSQL, Redis, Auth, Workspaces, FSRS, Sandbox, CLI, Discussions)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-dependencies = []
+dependencies = [
+  "fastapi>=0.115,<1.0",
+  "uvicorn[standard]>=0.32",
+  "sqlalchemy[asyncio]>=2.0,<3.0",
+  "aiosqlite>=0.20",
+  "asyncpg>=0.30",
+  "alembic>=1.14",
+  "pydantic>=2.0,<3.0",
+  "pydantic-settings>=2.6",
+  "argon2-cffi>=23.1",
+  "redis>=5.0",
+  "httpx>=0.27",
+  "pyyaml>=6.0",
+]
 
-# Phase 3 planned dependencies:
-# - fastapi>=0.115
-# - uvicorn[standard]>=0.32
-# - sqlalchemy[asyncio]>=2.0
-# - pydantic>=2.0
-# - redis>=5.0
+[project.optional-dependencies]
+test = [
+  "pytest>=8.0",
+  "pytest-asyncio>=0.24",
+]
+
+[tool.uv]
+package = false
