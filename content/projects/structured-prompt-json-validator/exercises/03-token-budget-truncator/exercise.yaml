@@ -1,0 +1,47 @@
+id: structured-prompt-json-validator/03-token-budget-truncator
+slug: 03-token-budget-truncator
+title: Deterministic Context Window Token Budgeter
+order: 3
+stage: beginner
+estimated_minutes: 35
+runtime_tier: wasm
+concepts:
+  - context-window-token-budgeting
+  - prompt-instruction-data-separation
+  - llm-json-output-repair
+layman_steps:
+  - title: Reserve output tokens before packing prompt blocks
+    explanation: >-
+      Subtract `reserved_output_tokens` from `max_context_tokens` first so
+      there is always guaranteed space left for the model's reply.
+    analogy: >-
+      Think of it like keeping an empty return lane in a shipping container: if
+      you fill 100% of the space going in, nothing can come back out.
+  - title: Pack pinned instructions and query first, failing fast if over budget
+    explanation: >-
+      Pack every `pinned=True` block first. If pinned blocks alone exceed
+      `available_input_tokens`, raise `BudgetExceededError` immediately rather
+      than silently trimming core instructions.
+  - title: Fill remaining budget by priority while preserving original block order
+    explanation: >-
+      Sort optional blocks by highest `priority` first (breaking ties by
+      original position), keep as many as fit, list skipped names in `dropped`,
+      and return kept blocks in their original prompt order.
+try_first:
+  - Check what `estimate_tokens("")` and `estimate_tokens("hello")` return (`0` and `2`).
+  - Trace an optional high-priority block that fits after a lower-priority earlier block was skipped because it was too large.
+scope_guardrails:
+  - Use deterministic `ceil(len(text) / 4)` token estimation (`(len(text) + 3) // 4`) with zero external tokenizer packages.
+  - Return kept blocks in their original input order so prompt structure stays coherent.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_token_budget.py -v
+  rubric:
+    - Reserves output tokens and enforces BudgetExceededError when pinned blocks exceed available input tokens.
+    - Selects optional blocks by descending priority (tie-breaking by original index) within remaining budget.
+    - Returns kept blocks in original order along with dropped block names and exact used_tokens count.
+starter_files:
+  - token_budget.py
+test_files:
+  - test_token_budget.py
+license: CC-BY-4.0

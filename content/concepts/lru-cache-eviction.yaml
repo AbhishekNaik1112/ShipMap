@@ -1,0 +1,51 @@
+id: lru-cache-eviction
+title: Bounded Capacity & Least Recently Used (LRU) Eviction
+license: CC-BY-4.0
+definition: >-
+  An unbounded in-memory cache grows until it exhausts process memory. A
+  Least Recently Used (LRU) cache enforces a strict maximum item capacity by
+  tracking recency order on every read and write and evicting the entry that
+  has gone untouched the longest whenever space is needed for a new key.
+tags:
+  - caching
+  - data-structures
+  - foundation
+layman_steps:
+  - title: Set a hard shelf limit on how many items fit
+    explanation: >-
+      Decide up front the maximum number of entries the cache may hold at one
+      time so memory usage stays predictable even under heavy traffic.
+    analogy: >-
+      An LRU cache is like a small desk shelf that holds five books: every time
+      you open a book, you put it back on the right end, so the neglected book
+      on the far left gets boxed up when a new book arrives.
+  - title: Promote touched items to the most-recent end
+    explanation: >-
+      Whenever a caller reads or updates an existing key, move that key to the
+      front of the recency queue in constant O(1) time so active keys stay safe.
+  - title: Evict the oldest untouched item when full
+    explanation: >-
+      When inserting a brand-new key into a full cache, drop the entry sitting
+      at the least-recent tail first so total live entries never exceed capacity.
+sources:
+  - source_id: repo-cachetools
+    section: "LRUCache — Ordered Access Eviction"
+    url: https://github.com/tkem/cachetools
+  - source_id: fluent-python
+    section: "Chapter 3: Dictionaries and Sets — OrderedDict and Recency Operations"
+quiz:
+  - id: lru-read-promotes-recency
+    question: How does a successful cache hit on get(key) affect eviction order in an LRU cache?
+    expected_answer: A cache hit promotes the accessed key to the most-recently-used position so it will not be the next item evicted.
+    explanation: LRU tracks recency of use rather than just insertion time; frequently read keys stay near the hot end of the ordering structure.
+    common_misconception: Confusing LRU with FIFO where keys are evicted strictly in original insertion order regardless of subsequent reads.
+  - id: lru-o1-structure-choice
+    question: Why is a hash map combined with a doubly-linked list (or Python OrderedDict) used to implement an LRU cache?
+    expected_answer: It provides O(1) key lookup via the hash table and O(1) move-to-end and tail-eviction operations without scanning all cached keys.
+    explanation: Scanning timestamps across N entries on every eviction takes O(N) time and degrades throughput as cache capacity grows.
+    common_misconception: Storing last-used timestamps in a plain dictionary and running min() across all entries on every insert.
+  - id: lru-capacity-overwrite-no-evict
+    question: If an LRU cache is at full capacity and set(existing_key, new_value) updates a key already present, should another key be evicted?
+    expected_answer: No; updating an existing key keeps the entry count unchanged, so no eviction occurs and the updated key moves to most-recent.
+    explanation: Capacity counts distinct keys stored in the cache; replacing a value in place does not consume an additional slot.
+    common_misconception: Triggering tail eviction whenever size == capacity before checking whether the incoming key already exists in the map.

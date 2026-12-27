@@ -16,6 +16,7 @@ primary_stack:
 builds_on_tracks:
   - 00-foundation
 projects:
+  - accessible-form-keyboard-menu
   - accessible-headless-primitives
 planned_projects: []
 license: CC-BY-4.0

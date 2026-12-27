@@ -1,0 +1,56 @@
+id: accessible-form-validation
+title: Accessible Form Validation & Error Summaries
+license: CC-BY-4.0
+definition: >-
+  Accessible form validation pairs explicit label associations with
+  programmatic error bindings: aria-invalid="true" flags broken fields,
+  aria-describedby links each input to its inline error message ID, and a
+  polite live-region error summary announces failures and focuses the first
+  invalid control on submit.
+tags:
+  - accessibility
+  - forms
+  - foundation
+layman_steps:
+  - title: Connect every input to a visible label and hint
+    explanation: >-
+      Every form field needs a clear label plus an error message slot with a
+      unique ID so assistive software can read both the question and what went
+      wrong together.
+    analogy: >-
+      Accessible form validation is like a paper tax form where each red error
+      note is stapled directly to its box and a cover checklist points you to
+      the first box needing a fix.
+  - title: Mark broken fields with aria-invalid and aria-describedby
+    explanation: >-
+      Only set aria-invalid="true" after validation runs and fails, and point
+      aria-describedby to the matching error message element ID so screen
+      readers announce the fix instructions on focus.
+  - title: Show a live error summary and move focus to the first error
+    explanation: >-
+      On form submit failure, list all failing fields in an accessible summary
+      banner with jump links and move focus to the summary or first broken input
+      so keyboard users are not stranded.
+sources:
+  - source_id: mdn-html-forms-guide
+    section: "Client-side form validation — Accessible Error Messages"
+    url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Forms
+  - source_id: wcag-22-spec
+    section: "Success Criterion 3.3.1 Error Identification & 3.3.3 Error Suggestion"
+    url: https://www.w3.org/TR/WCAG22/
+quiz:
+  - id: form-validation-aria-describedby-binding
+    question: How do screen readers know which inline error text explains why a specific <input> failed validation?
+    expected_answer: The input sets aria-invalid="true" and lists the error element's DOM id inside aria-describedby.
+    explanation: Visual red borders or adjacent spans alone are invisible to screen readers unless programmatically linked via aria-describedby.
+    common_misconception: Relying solely on red border styling or placeholder text to communicate validation errors.
+  - id: form-validation-focus-on-submit
+    question: When a user submits a form with two invalid fields, where should keyboard focus move?
+    expected_answer: Focus should move either to the top error summary region (tabIndex=-1) or directly to the first invalid input so the user can immediately inspect and fix errors.
+    explanation: Leaving focus on the Submit button after a failed submission forces keyboard and screen reader users to hunt backward through the form.
+    common_misconception: Showing a toast notification in the corner while leaving focus on the Submit button.
+  - id: form-validation-never-color-only
+    question: Why is changing a field border to red insufficient for WCAG 2.2 Error Identification?
+    expected_answer: Color-blind users and screen reader users cannot perceive color changes alone; errors must also include descriptive text and programmatic aria-invalid state.
+    explanation: Combining text descriptions, icons/labels, and ARIA attributes ensures errors are perceivable across visual and non-visual modalities.
+    common_misconception: Assuming a red outline and an asterisk satisfy accessibility requirements for required fields.

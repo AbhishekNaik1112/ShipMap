@@ -1,0 +1,52 @@
+id: context-window-token-budgeting
+title: Deterministic Context Window Token Budgeting & Pruning
+license: CC-BY-4.0
+definition: >-
+  Every foundation model enforces a strict maximum token window shared across
+  system instructions, conversation history, retrieved examples, and reserved
+  output tokens. Deterministic token budgeting reserves fixed space for pinned
+  blocks and trims lower-priority context cleanly before exceeding the limit.
+tags:
+  - genai
+  - reliability
+  - foundation
+layman_steps:
+  - title: Reserve space for the reply and must-keep instructions
+    explanation: >-
+      Subtract `reserved_output_tokens`, the system prompt, and the user's
+      current question from the model's total context limit first so the reply
+      never gets cut off or crowded out.
+    analogy: >-
+      Token budgeting is like packing a carry-on suitcase with a strict weight
+      limit: passport, charger, and medications go in first (pinned), and extra
+      sweaters are added only while room remains.
+  - title: Rank optional context blocks by priority
+    explanation: >-
+      Sort retrieved snippets or few-shot examples by priority or relevance score,
+      dropping the lowest-value items first when the remaining budget fills up.
+  - title: Fail fast if even pinned blocks exceed the budget
+    explanation: >-
+      If the mandatory system prompt plus user query alone exceeds the allowed
+      input budget, raise an explicit budget-exceeded error rather than silently
+      chopping off critical instructions.
+sources:
+  - source_id: ai-engineering-huyen
+    section: "Chapter 5 & Chapter 6 — Context Length Limits and Token Budgets"
+  - source_id: pragmatic-programmer
+    section: "Chapter 4: Pragmatic Paranoia — Assertive Failure and Bounds"
+quiz:
+  - id: token-budget-reserve-output
+    question: Why must a context window budget subtract `reserved_output_tokens` from `max_context_tokens` before packing input messages?
+    expected_answer: Both input prompt tokens and generated completion tokens count against the model's context window, so filling 100% with input leaves zero room for output.
+    explanation: Computing `available_input = max_context_tokens - reserved_output_tokens` prevents API 400 errors and truncated completions.
+    common_misconception: Packing prompt context up to the full `max_context_tokens` limit without reserving space for the model's reply.
+  - id: token-budget-pinned-vs-optional
+    question: When optional few-shot examples push a prompt over budget, why should optional items be trimmed before the system prompt or user query?
+    expected_answer: Dropping optional examples preserves the task instructions and current user question needed for a coherent answer, whereas truncating the user query destroys intent.
+    explanation: Priority-tiered packing protects core correctness while degrading gracefully when context is tight.
+    common_misconception: Blindly slicing the combined prompt string with `prompt[:max_chars]`, which can cut off the user's question at the end.
+  - id: token-budget-pinned-overflow-error
+    question: What should a context budgeter do if pinned blocks (system + user query) alone exceed the available input token budget?
+    expected_answer: Raise an explicit BudgetExceededError immediately instead of silently truncating mandatory instructions.
+    explanation: Silent truncation of system rules or schemas can bypass safety constraints and cause unpredictable model behavior.
+    common_misconception: Silently truncating the system prompt from the front to make the request fit under the API limit.

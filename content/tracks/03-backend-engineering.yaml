@@ -16,6 +16,7 @@ primary_stack:
 builds_on_tracks:
   - 00-foundation
 projects:
+  - restful-notes-validation-api
   - idempotent-payments-webhooks
 planned_projects: []
 license: CC-BY-4.0

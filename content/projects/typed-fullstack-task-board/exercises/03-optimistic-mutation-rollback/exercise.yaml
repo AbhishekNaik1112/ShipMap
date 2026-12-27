@@ -1,0 +1,46 @@
+id: typed-fullstack-task-board/03-optimistic-mutation-rollback
+slug: 03-optimistic-mutation-rollback
+title: Optimistic Mutation Queue & Out-of-Order Safe Rollback
+order: 3
+stage: beginner
+estimated_minutes: 35
+runtime_tier: wasm
+concepts:
+  - optimistic-ui-rollback
+  - shared-client-server-contracts
+  - optimistic-concurrency-etags
+layman_steps:
+  - title: Save a per-mutation snapshot before changing the UI list
+    explanation: >-
+      When `applyOptimisticUpdate` runs, copy the target task's pre-edit state
+      into the `pending` queue keyed by `mutationId` before updating `tasks`.
+    analogy: >-
+      It works like saving a quick bookmark before trying an edit: if the
+      server says no, you have the exact previous card state ready to restore.
+  - title: Prevent stale responses from overwriting newer edits
+    explanation: >-
+      When `reconcileMutationSuccess` or `rollbackMutationFailure` finishes for
+      an older `mutationId`, check whether a newer pending mutation still
+      targets the same `taskId` before touching the task row.
+  - title: Surface an explicit error message whenever rollback happens
+    explanation: >-
+      Set `errorBanner` to the failure message whenever a mutation fails so the
+      user never sees a card snap back silently.
+try_first:
+  - Trace two rapid edits on task `t1` (`m1` then `m2`), where `m1` fails before `m2` finishes.
+  - Verify `reconcileMutationSuccess` replaces the optimistic task with the server's bumped `version` when no newer mutation is pending.
+scope_guardrails:
+  - Keep all transitions pure and immutable (never mutate input `state` or its arrays in place).
+  - Use erasable TypeScript syntax and explicit `import type` / `export type`.
+verification_spec:
+  mode: unit_tests
+  command: node --test tests/optimistic_board.test.ts
+  rubric:
+    - Applies optimistic updates immediately while recording pre-edit snapshots in pending queue.
+    - Reconciles server responses cleanly and restores pre-edit snapshot plus errorBanner on failure.
+    - Protects newer pending edits on the same task from out-of-order stale successes or failures.
+starter_files:
+  - optimistic_board.ts
+test_files:
+  - optimistic_board.test.ts
+license: CC-BY-4.0

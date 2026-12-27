@@ -1,0 +1,51 @@
+id: twelve-factor-env-config
+title: Twelve-Factor Environment Configuration & Secret Redaction
+license: CC-BY-4.0
+definition: >-
+  Twelve-Factor configuration separates strict environment-specific settings
+  (ports, database URLs, credentials) from application code and validates every
+  required variable at startup. Failing fast on invalid configuration while
+  redacting secrets in logs prevents runtime crashes and credential leaks.
+tags:
+  - devops-sre
+  - configuration
+  - security
+  - foundation
+layman_steps:
+  - title: Keep house keys out of the blueprints
+    explanation: >-
+      Never bake passwords, API keys, or production server addresses into source code.
+      Read settings from environment variables so the same container image runs safely
+      in development, staging, and production.
+    analogy: >-
+      Like building one standard lockable door frame and handing each homeowner their
+      own key at move-in instead of carving the key shape into the blueprint.
+  - title: Check every setting before accepting traffic
+    explanation: >-
+      Validate at startup that required keys exist, ports fall within 1–65535, and
+      URLs use valid schemes, halting immediately with clear errors if anything is wrong.
+  - title: Mask secrets in startup summaries and error logs
+    explanation: >-
+      When printing loaded configuration for debugging, replace secret values such as
+      tokens, passwords, and embedded URL credentials with redacted placeholders.
+sources:
+  - source_id: twelve-factor-app
+    section: "Factor III: Config — Store config in the environment"
+  - source_id: release-it-nygard
+    section: "Chapter 14: Configuration — Configuration Files & Environment Hygiene"
+quiz:
+  - id: twelve-factor-fail-fast
+    question: Why should a containerized service validate all required environment variables at startup rather than reading them lazily on first request?
+    expected_answer: Startup validation surfaces missing or malformed settings immediately during deployment so orchestrators halt bad rollouts before serving live traffic.
+    explanation: Lazy os.environ lookups let a broken container pass initial startup and crash hours later only when a rare code path runs.
+    common_misconception: Deferring environment variable parsing until the specific endpoint needing that variable is invoked.
+  - id: twelve-factor-secret-redaction
+    question: Why must startup configuration diagnostics redact secrets and URL userinfo credentials before logging?
+    expected_answer: Plaintext secrets in stdout/stderr are indexed into log aggregators and CI outputs, creating long-lived credential exposure.
+    explanation: Redacting keys matching TOKEN, SECRET, PASSWORD, or API_KEY alongside URL userinfo lets operators debug missing vars without leaking values.
+    common_misconception: Logging the full `os.environ` dictionary during startup so engineers can quickly verify deployment values.
+  - id: twelve-factor-strict-booleans
+    question: Why should boolean environment flags reject arbitrary strings like `"maybe"` instead of relying on Python's `bool(value)`?
+    expected_answer: In Python, `bool("false")` evaluates to `True` because any non-empty string is truthy, silently inverting configuration flags.
+    explanation: Explicit allowlists (`"true"/"1"` vs `"false"/"0"`) catch typos like `"flase"` at startup rather than enabling debug or bypass flags accidentally.
+    common_misconception: Writing `DEBUG = bool(os.getenv("DEBUG", False))` and expecting `"false"` to evaluate to `False`.

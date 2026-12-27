@@ -15,6 +15,7 @@ primary_stack:
 builds_on_tracks:
   - 00-foundation
 projects:
+  - kv-ttl-cache-store
   - rate-limiter-circuit-breaker
 planned_projects: []
 license: CC-BY-4.0

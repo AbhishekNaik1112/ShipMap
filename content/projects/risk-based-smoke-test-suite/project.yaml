@@ -1,0 +1,35 @@
+id: risk-based-smoke-test-suite
+track_id: 08-qa-sdet
+title: Risk-Based Unit, Fixture & API Smoke Test Suite
+difficulty: foundation
+stage: beginner
+plain_english_summary: >-
+  Learn how QA engineers avoid slow, flaky test suites by scoring tests by
+  business risk, isolating test data so tests never pollute each other, and
+  checking API response contracts beyond HTTP 200.
+estimated_hours: 3
+runtime_tier: wasm
+stack:
+  - Python 3.11+
+  - pytest
+  - Fixtures
+  - HTTP Contracts
+builds_on: []
+first_pass: >-
+  Prioritize test cases into P0 smoke and regression tiers, build isolated
+  hermetic fixture factories with deterministic clocks and LIFO teardown, and
+  assert HTTP status, headers, and typed JSON fields together.
+final_capstone: >-
+  Assemble a fast, order-independent smoke test toolkit that selects critical
+  checks under a time budget, isolates every fixture, and rejects malformed API responses.
+read_and_investigate:
+  - repo: pytest-dev/pytest
+    url: https://github.com/pytest-dev/pytest
+    target_paths:
+      - src/_pytest/fixtures.py
+    focus_question: How does pytest track fixture finalizers so teardown hooks still run in reverse setup order when a test assertion fails?
+exercises:
+  - 01-risk-matrix-test-prioritizer
+  - 02-hermetic-fixture-factory
+  - 03-api-smoke-contract-assertions
+license: CC-BY-4.0

@@ -2,27 +2,42 @@ id: calibrated-llm-judge/02-cohens-kappa-calibrator
 slug: 02-cohens-kappa-calibrator
 title: Cohen's Kappa Inter-Annotator Judge Calibration
 order: 2
+stage: advanced
 estimated_minutes: 90
 runtime_tier: local_cli
 concepts:
-  - inter-annotator-cohens-kappa
-  - llm-judge-bias-mitigation
-  - pass-at-k-estimator
+- inter-annotator-cohens-kappa
+- llm-judge-bias-mitigation
+- pass-at-k-estimator
+layman_steps:
+- title: Look past misleading raw accuracy
+  explanation: If nine out of ten answers are good, a lazy judge that always says Pass scores ninety percent
+    accuracy while catching zero bad answers.
+  analogy: Like grading a smoke detector that stays silent all year—it looks accurate most days, yet tells
+    you nothing about whether it detects actual smoke.
+- title: Adjust agreement for lucky guesses
+  explanation: Compute Cohen's kappa by comparing how often the judge and human expert actually agree
+    against how often they would agree purely by chance.
+- title: Handle edge cases and enforce a floor
+  explanation: Guard cleanly against single-class datasets where chance agreement equals one, and block
+    any judge whose kappa falls below your minimum gate.
 try_first:
-  - Calculate P_o and P_e manually for a skewed 90%-positive dataset where a trivial all-positive judge has high raw accuracy yet kappa = 0.0.
-  - Handle the degenerate case where P_e == 1.0 (both raters agree on a single class across all samples).
+- Calculate P_o and P_e manually for a skewed 90%-positive dataset where a trivial all-positive judge
+  has high raw accuracy yet kappa = 0.0.
+- Handle the degenerate case where P_e == 1.0 (both raters agree on a single class across all samples).
 scope_guardrails:
-  - Implement unweighted categorical Cohen's kappa from Python stdlib; do not add scipy or scikit-learn dependencies.
-  - Enforce min_kappa deployment threshold check (default >= 0.61 per Landis & Koch substantial agreement).
+- Implement unweighted categorical Cohen's kappa from Python stdlib; do not add scipy or scikit-learn
+  dependencies.
+- Enforce min_kappa deployment threshold check (default >= 0.61 per Landis & Koch substantial agreement).
 verification_spec:
   mode: unit_tests
   command: pytest tests/test_kappa_calibrator.py -v
   rubric:
-    - Computes observed_agreement (P_o), expected_agreement (P_e), and Cohen's kappa accurately.
-    - Handles single-class degenerate inputs (P_e == 1.0) without ZeroDivisionError.
-    - Blocks imbalanced majority-class dummy judges via min_kappa gate even when raw accuracy is high.
+  - Computes observed_agreement (P_o), expected_agreement (P_e), and Cohen's kappa accurately.
+  - Handles single-class degenerate inputs (P_e == 1.0) without ZeroDivisionError.
+  - Blocks imbalanced majority-class dummy judges via min_kappa gate even when raw accuracy is high.
 starter_files:
-  - kappa_calibrator.py
+- kappa_calibrator.py
 test_files:
-  - test_kappa_calibrator.py
+- test_kappa_calibrator.py
 license: CC-BY-4.0

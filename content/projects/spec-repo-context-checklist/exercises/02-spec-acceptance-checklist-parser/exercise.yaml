@@ -1,0 +1,45 @@
+id: spec-repo-context-checklist/02-spec-acceptance-checklist-parser
+slug: 02-spec-acceptance-checklist-parser
+title: Spec Acceptance Checklist Parser & Gate Evaluator
+order: 2
+stage: beginner
+estimated_minutes: 30
+runtime_tier: wasm
+concepts:
+  - spec-first-acceptance-criteria
+  - deterministic-repo-context-bundling
+  - spec-driven-context-engineering
+layman_steps:
+  - title: Divide the spec into three predictable sections
+    explanation: >-
+      Look for Target Files, Invariants, and Verification headings in Markdown so a
+      script can extract structured lists without guessing from free-form paragraphs.
+    analogy: >-
+      Like a lab report form with separate boxes for Equipment, Safety Rules, and
+      Test Readings so an inspector can check every box automatically.
+  - title: Clean and validate every target file path
+    explanation: >-
+      Strip surrounding Markdown backticks, normalize slashes, and reject unsafe
+      paths containing '..' or leading slashes before any file edits run.
+  - title: Grade checklist coverage against recorded command exit codes
+    explanation: >-
+      Match every required verification command against executed results so missing
+      or non-zero checks fail the gate with clear diagnostics.
+try_first:
+  - Check what happens when a spec omits `## Verification` or leaves `## Target Files` empty—fail early with `ValueError`.
+  - Ensure backticked items like ``- `src/app.py` `` normalize cleanly to `"src/app.py"`.
+scope_guardrails:
+  - Parse standard Markdown `##` level-2 headings and `- ` or `* ` bullet items using Python string parsing and `re`.
+  - Do not execute shell commands inside `evaluate_checklist_coverage`; evaluate the provided `command_results` mapping purely.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_spec_checklist.py -v
+  rubric:
+    - Extracts `target_files`, `invariants`, and `verification_commands` cleanly and rejects missing or empty required sections.
+    - Rejects unsafe target file paths (absolute paths or `..` traversal) with `ValueError`.
+    - Reports exact `missing_commands` and `failed_commands` in `evaluate_checklist_coverage`.
+starter_files:
+  - spec_checklist.py
+test_files:
+  - test_spec_checklist.py
+license: CC-BY-4.0

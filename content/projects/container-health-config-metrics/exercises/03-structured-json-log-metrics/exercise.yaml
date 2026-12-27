@@ -1,0 +1,46 @@
+id: container-health-config-metrics/03-structured-json-log-metrics
+slug: 03-structured-json-log-metrics
+title: Structured JSON Log Emitter & p95 Metrics Aggregator
+order: 3
+stage: beginner
+estimated_minutes: 30
+runtime_tier: wasm
+concepts:
+  - structured-json-logging-metrics
+  - twelve-factor-env-config
+  - liveness-vs-readiness-probes
+layman_steps:
+  - title: Format every log event as one compact JSON line
+    explanation: >-
+      Serialize timestamp, log level, service, route, HTTP status, and latency into
+      a single-line JSON string with no embedded raw newlines so log collectors
+      never split one event across multiple records.
+    analogy: >-
+      Like printing standardized barcode stickers where every field sits in a
+      fixed slot, instead of writing multi-line diary entries on shipping boxes.
+  - title: Skip corrupted log lines safely while counting them
+    explanation: >-
+      When aggregating logs, wrap JSON parsing per line so one garbled stdout line
+      increments malformed_lines instead of crashing the metrics report.
+  - title: Compute 5xx error rates and p95 tail latency
+    explanation: >-
+      Calculate the 5xx error fraction and the nearest-rank 95th percentile latency
+      so operators spot slowdowns hidden behind normal averages.
+try_first:
+  - Verify what happens if `route` contains `"\n"` (from untrusted input)—sanitize control characters so `format_log_record` never emits two lines!
+  - Double-check nearest-rank p95 indexing on 20 elements (`math.ceil(0.95 * 20) - 1 == 18`, the 19th sorted element).
+scope_guardrails:
+  - Use Python standard library (`json`, `math`) only; no external logging frameworks required.
+  - Treat blank lines in `aggregate_log_metrics` as harmless empty lines (ignore without incrementing `malformed_lines`).
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_log_metrics.py -v
+  rubric:
+    - Emits valid single-line JSON logs with validated levels, HTTP status bounds, and sanitized newlines.
+    - Handles corrupted non-JSON lines gracefully by incrementing `malformed_lines`.
+    - Computes exact `total_requests`, `error_5xx_count`, `error_rate`, and nearest-rank `p95_latency_ms`.
+starter_files:
+  - log_metrics.py
+test_files:
+  - test_log_metrics.py
+license: CC-BY-4.0

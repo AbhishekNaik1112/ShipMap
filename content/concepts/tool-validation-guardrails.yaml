@@ -1,34 +1,54 @@
 id: tool-validation-guardrails
 title: Typed Tool Registries & Execution Guardrails
 license: CC-BY-4.0
-definition: >-
-  Treating model-generated tool calls as trusted code creates severe security and
-  data-integrity hazards. A safe tool dispatcher enforces an explicit allowlist of
-  callable tools, validates arguments against typed schemas, blocks path traversal or
-  disallowed URLs, and gates destructive actions behind policy checks.
+definition: Treating model-generated tool calls as trusted code creates severe security and data-integrity
+  hazards. A safe tool dispatcher enforces an explicit allowlist of callable tools, validates arguments
+  against typed schemas, blocks path traversal or disallowed URLs, and gates destructive actions behind
+  policy checks.
+layman_steps:
+- title: Put strict security checks around AI tool calls
+  explanation: A guarded tool dispatcher only calls explicitly registered tools, validates every argument
+    against strict schemas, blocks unsafe file paths, and checks approvals.
+  analogy: Like an airport security checkpoint that verifies a traveler's boarding pass against an approved
+    flight list and inspects bags before opening the gate.
+- title: Why trusting raw model arguments is dangerous
+  explanation: Unchecked model parameters can look up unintended internal functions via getattr, sneak
+    out of folders with ../ paths, or run destructive writes silently.
+- title: Use allowlists, path containment, and approval gates
+  explanation: Reject unknown tool names without dynamic lookup, validate resolved paths stay inside the
+    workspace root, and require approval callbacks on side effects.
 tags:
-  - agents
-  - security
-  - guardrails
+- agents
+- security
+- guardrails
 sources:
-  - source_id: ai-engineering-huyen
-    section: "Chapter 6: RAG and Agents — Tool Safety & Sandboxing"
-  - source_id: pydantic-docs
-    section: "TypeAdapter & Function Argument Validation"
-    url: https://docs.pydantic.dev/latest/concepts/type_adapter/
+- source_id: ai-engineering-huyen
+  section: 'Chapter 6: RAG and Agents — Tool Safety & Sandboxing'
+- source_id: pydantic-docs
+  section: TypeAdapter & Function Argument Validation
+  url: https://docs.pydantic.dev/latest/concepts/type_adapter/
 quiz:
-  - id: tool-allowlist-vs-eval
-    question: Why must a tool dispatcher resolve tool names via an explicit dictionary allowlist rather than getattr or dynamic imports?
-    expected_answer: Dynamic attribute lookup or eval allows crafted or hallucinated tool names to invoke unintended internal helpers or OS primitives.
-    explanation: A static registry maps only explicitly registered tool identifiers to validated handlers, rejecting unknown names cleanly.
-    common_misconception: Passing model tool names directly to globals()[tool_name] or importlib for convenience.
-  - id: tool-path-traversal
-    question: How do you verify a model-supplied relative file path stays inside an allowed workspace root?
-    expected_answer: Resolve both workspace root and joined target path via Path.resolve(), then assert target.is_relative_to(root) before reading or writing.
-    explanation: Simple string checks like not path.startswith("..") miss encoded segments, nested ../../ escapes, or symlink escapes outside the root.
-    common_misconception: Filtering only literal "../" substrings and assuming the file path cannot escape the workspace.
-  - id: tool-side-effect-approval
-    question: What policy distinction separates read-only tools from state-mutating tools in a guarded agent?
-    expected_answer: Read-only tools can execute automatically under schema validation, whereas mutating tools require explicit policy approval or human confirmation hooks.
-    explanation: Tagging each registered tool with side_effect metadata prevents accidental writes, deletes, or external API mutations during exploration.
-    common_misconception: Giving an agent unrestricted write/delete permissions alongside read tools in the same unguarded dispatch loop.
+- id: tool-allowlist-vs-eval
+  question: Why must a tool dispatcher resolve tool names via an explicit dictionary allowlist rather
+    than getattr or dynamic imports?
+  expected_answer: Dynamic attribute lookup or eval allows crafted or hallucinated tool names to invoke
+    unintended internal helpers or OS primitives.
+  explanation: A static registry maps only explicitly registered tool identifiers to validated handlers,
+    rejecting unknown names cleanly.
+  common_misconception: Passing model tool names directly to globals()[tool_name] or importlib for convenience.
+- id: tool-path-traversal
+  question: How do you verify a model-supplied relative file path stays inside an allowed workspace root?
+  expected_answer: Resolve both workspace root and joined target path via Path.resolve(), then assert
+    target.is_relative_to(root) before reading or writing.
+  explanation: Simple string checks like not path.startswith("..") miss encoded segments, nested ../../
+    escapes, or symlink escapes outside the root.
+  common_misconception: Filtering only literal "../" substrings and assuming the file path cannot escape
+    the workspace.
+- id: tool-side-effect-approval
+  question: What policy distinction separates read-only tools from state-mutating tools in a guarded agent?
+  expected_answer: Read-only tools can execute automatically under schema validation, whereas mutating
+    tools require explicit policy approval or human confirmation hooks.
+  explanation: Tagging each registered tool with side_effect metadata prevents accidental writes, deletes,
+    or external API mutations during exploration.
+  common_misconception: Giving an agent unrestricted write/delete permissions alongside read tools in
+    the same unguarded dispatch loop.

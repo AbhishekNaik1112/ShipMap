@@ -1,0 +1,51 @@
+id: liveness-vs-readiness-probes
+title: Liveness vs. Readiness Healthcheck Probes
+license: CC-BY-4.0
+definition: >-
+  Liveness probes determine whether a running process is deadlocked and needs a
+  container restart, whereas readiness probes determine whether the instance can
+  currently serve traffic based on critical dependencies. Separating the two
+  prevents orchestrators from restarting healthy containers during temporary upstream outages.
+tags:
+  - devops-sre
+  - kubernetes
+  - reliability
+  - foundation
+layman_steps:
+  - title: Know the difference between "awake" and "open for customers"
+    explanation: >-
+      A cashier might be wide awake while the card reader reboots—you temporarily
+      close that lane to new shoppers instead of firing the cashier. Readiness checks
+      close the traffic lane; liveness checks restart a frozen process.
+    analogy: >-
+      Like flipping a shop sign from Open to Closed while restocking shelves rather
+      than demolishing and rebuilding the store every time a delivery truck is late.
+  - title: Keep liveness cheap and local to the process
+    explanation: >-
+      Liveness should only check that the event loop or worker thread is responsive
+      and never fail just because an external database is slow.
+  - title: Gate readiness on required dependencies and return 503 when degraded
+    explanation: >-
+      Readiness checks verify critical dependencies (and optional degraded dependencies
+      separately) so load balancers stop routing requests with HTTP 503 until recovery.
+sources:
+  - source_id: kubernetes-probes-docs
+    section: "Define a liveness HTTP request & Define readiness probes"
+  - source_id: sre-book-google
+    section: "Chapter 20: Load Balancing in the Datacenter — Identifying Bad Tasks"
+quiz:
+  - id: probes-cascade-restart-bug
+    question: What happens in production if a liveness probe checks an external database connection and returns 503 when the database briefly restarts?
+    expected_answer: The orchestrator kills and restarts every application container simultaneously, creating a thundering-herd outage even after the database recovers.
+    explanation: Dependency health belongs on readiness probes (which remove pods from load balancers), never liveness probes (which trigger restarts).
+    common_misconception: Using a single `/health` endpoint that queries the database for both liveness and readiness probes.
+  - id: probes-readiness-503
+    question: Which HTTP status code should a readiness probe return when a critical dependency check fails?
+    expected_answer: HTTP 503 Service Unavailable signals load balancers and Kubernetes to stop routing new requests to the instance without killing it.
+    explanation: "Returning 200 with `{\"ok\": false}` in the JSON body fools HTTP probe runners that treat any 2xx status as ready."
+    common_misconception: Returning HTTP 200 with a JSON error field and expecting Kubernetes or load balancers to parse the JSON body.
+  - id: probes-critical-vs-optional
+    question: How should a readiness aggregator handle an optional non-critical dependency (such as a warm-cache sidecar) failing?
+    expected_answer: Mark the overall status as degraded while keeping readiness passing (HTTP 200) so traffic continues flowing through fallback paths.
+    explanation: Distinguishing critical dependencies from optional ones avoids taking down the entire service over non-essential features.
+    common_misconception: Failing readiness whenever any dependency check fails regardless of criticality.

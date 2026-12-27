@@ -1,0 +1,51 @@
+id: deterministic-repo-context-bundling
+title: Deterministic Repository Context Bundling
+license: CC-BY-4.0
+definition: >-
+  Deterministic repo context bundling selects, filters, and orders source files
+  into a reproducible text or JSON package using explicit ignore rules and
+  sorted traversal. Keeping file selection and ordering stable prevents cache
+  misses, hidden gitignored leaks, and unpredictable AI coding behavior.
+tags:
+  - ai-first-coding
+  - context-engineering
+  - foundation
+layman_steps:
+  - title: Pack only the relevant tools in a predictable order
+    explanation: >-
+      When gathering repository files for review or an AI prompt, walk directories in
+      sorted order and exclude build artifacts, virtual environments, and secrets.
+      Unsorted directory walks change output order across operating systems.
+    analogy: >-
+      Like packing a travel bag with a fixed checklist in labeled pouches instead of
+      dumping the whole closet onto the floor and grabbing whatever sits on top.
+  - title: Filter out noisy and sensitive files first
+    explanation: >-
+      Apply ignore patterns such as .git, node_modules, __pycache__, and .env files
+      before reading contents so large generated artifacts never crowd out real source code.
+  - title: Enforce deterministic sorting and size limits
+    explanation: >-
+      Sort matched paths lexicographically with POSIX forward slashes so the same
+      repository snapshot always produces the exact same bundle on Windows, macOS, and Linux.
+sources:
+  - source_id: pragmatic-programmer
+    section: "Chapter 3: The Basic Tools — Plain Text & Source Code Control"
+  - source_id: python-stdlib-docs
+    section: "pathlib & fnmatch — Cross-Platform Path Matching"
+    url: https://docs.python.org/3/library/fnmatch.html
+quiz:
+  - id: context-bundle-sorted-posix
+    question: Why should a repo context bundler normalize paths to forward slashes and sort them lexicographically?
+    expected_answer: Normalization and sorting guarantee identical bundle ordering across Windows and POSIX filesystems regardless of directory iteration order.
+    explanation: Filesystem directory iteration order depends on the underlying OS and inode layout, which causes nondeterministic diffs and unstable prompt caches unless sorted.
+    common_misconception: Assuming os.listdir or Path.rglob returns entries in alphabetical order on every operating system.
+  - id: context-bundle-ignore-rules
+    question: Why must ignore rules exclude directories like .git, node_modules, and .env before reading file contents?
+    expected_answer: Skipping ignored directories prevents reading huge generated artifacts, leaking credentials, and wasting token or byte budgets on irrelevant files.
+    explanation: Prune-first directory traversal saves I/O time and protects secrets before a single file is serialized into the context bundle.
+    common_misconception: Reading every file into memory first and filtering out unwanted paths only at the final formatting step.
+  - id: context-bundle-budget-cap
+    question: What happens when a context bundler truncates files silently without reporting omitted paths?
+    expected_answer: Downstream reviewers or tools assume they saw the whole module and miss critical invariants or definitions in the omitted tail.
+    explanation: Recording explicit omitted or truncated file metadata makes context completeness auditable instead of silently incomplete.
+    common_misconception: Thinking partial file snippets without truncation markers behave identically to complete source files.

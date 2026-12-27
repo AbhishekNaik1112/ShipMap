@@ -2,27 +2,42 @@ id: deterministic-coding-eval/01-task-trial-schema
 slug: 01-task-trial-schema
 title: Task & Trial JSONL Contract with Prompt Hashing
 order: 1
+stage: intermediate
 estimated_minutes: 75
 runtime_tier: local_cli
 concepts:
-  - json-schema-structured-output
-  - deterministic-eval-sandboxing
-  - cli-argument-parsing
+- json-schema-structured-output
+- deterministic-eval-sandboxing
+- cli-argument-parsing
+layman_steps:
+- title: Give every coding benchmark a strict receipt
+  explanation: If benchmark prompts or trial records have typos, missing IDs, or duplicate runs, final
+    pass-rate comparisons become untrustworthy.
+  analogy: Like labeling every lab sample tube with a unique barcode and checklist before running experiments
+    so results never get mixed up.
+- title: Normalize line endings before hashing
+  explanation: Convert Windows and Linux line breaks to one consistent format before hashing prompts so
+    the same task keeps the same fingerprint everywhere.
+- title: Catch orphan and duplicate trials early
+  explanation: Reject trials pointing to unknown task IDs or repeating the same task and trial index before
+    spending compute on grading.
 try_first:
-  - Check what breaks if two trials share the same (task_id, trial_index) or if a trial references a missing task_id.
-  - Ensure prompt_sha256 normalizes line endings (\r\n -> \n) so hashes stay identical across Windows and Linux runners.
+- Check what breaks if two trials share the same (task_id, trial_index) or if a trial references a missing
+  task_id.
+- Ensure prompt_sha256 normalizes line endings (\r\n -> \n) so hashes stay identical across Windows and
+  Linux runners.
 scope_guardrails:
-  - Support JSONL files loaded into memory; do not introduce Parquet or distributed dataset streaming.
-  - Restrict task language field to 'python' in this first pass.
+- Support JSONL files loaded into memory; do not introduce Parquet or distributed dataset streaming.
+- Restrict task language field to 'python' in this first pass.
 verification_spec:
   mode: unit_tests
   command: pytest tests/test_eval_schema.py -v
   rubric:
-    - Rejects malformed JSONL lines with line-number context and enforces extra='forbid'.
-    - Computes deterministic prompt_sha256 across CRLF and LF line endings.
-    - Rejects orphan trials referencing unknown task_id or duplicate (task_id, trial_index) pairs.
+  - Rejects malformed JSONL lines with line-number context and enforces extra='forbid'.
+  - Computes deterministic prompt_sha256 across CRLF and LF line endings.
+  - Rejects orphan trials referencing unknown task_id or duplicate (task_id, trial_index) pairs.
 starter_files:
-  - eval_schema.py
+- eval_schema.py
 test_files:
-  - test_eval_schema.py
+- test_eval_schema.py
 license: CC-BY-4.0

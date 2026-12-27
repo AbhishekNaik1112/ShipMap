@@ -2,27 +2,34 @@ id: calibrated-llm-judge
 track_id: 07-benchmark-engineering
 title: Calibrated LLM-as-a-Judge Panel & Leakage Audit
 difficulty: advanced
+stage: advanced
 estimated_hours: 10
 runtime_tier: local_cli
 stack:
-  - Python 3.11+
-  - Statistical Calibration
-  - N-Gram Contamination Scan
-  - pytest
+- Python 3.11+
+- Statistical Calibration
+- N-Gram Contamination Scan
+- pytest
 builds_on:
-  - deterministic-coding-eval
-  - grounded-hybrid-rag
-first_pass: Audit pairwise judge outputs for position and verbosity bias, calibrate judge verdicts against human labels using Cohen's kappa, and scan eval suites for n-gram and canary-GUID contamination.
-final_capstone: Combine bias-audited pairwise judgments, held-out kappa calibration gates, and contamination scanning into a pre-release benchmark quality gate that blocks uncalibrated judges or leaked datasets.
+- deterministic-coding-eval
+- grounded-hybrid-rag
+plain_english_summary: Build a quality-control toolkit for checking whether an automated AI grader is
+  fair and trustworthy. It spots favoritism toward longer or first-listed answers, measures agreement
+  with human reviewers, and scans tests for leaked training questions.
+first_pass: Audit pairwise judge outputs for position and verbosity bias, calibrate judge verdicts against
+  human labels using Cohen's kappa, and scan eval suites for n-gram and canary-GUID contamination.
+final_capstone: Combine bias-audited pairwise judgments, held-out kappa calibration gates, and contamination
+  scanning into a pre-release benchmark quality gate that blocks uncalibrated judges or leaked datasets.
 read_and_investigate:
-  - repo: UKGovernmentBEIS/inspect_ai
-    url: https://github.com/UKGovernmentBEIS/inspect_ai
-    target_paths:
-      - src/inspect_ai/scorer/_model.py
-      - src/inspect_ai/scorer/_metric.py
-    focus_question: How does Inspect AI structure model-graded scorers, prompt templates, and deterministic metric reducers so judge runs remain auditable?
+- repo: UKGovernmentBEIS/inspect_ai
+  url: https://github.com/UKGovernmentBEIS/inspect_ai
+  target_paths:
+  - src/inspect_ai/scorer/_model.py
+  - src/inspect_ai/scorer/_metric.py
+  focus_question: How does Inspect AI structure model-graded scorers, prompt templates, and deterministic
+    metric reducers so judge runs remain auditable?
 exercises:
-  - 01-pairwise-bias-audit
-  - 02-cohens-kappa-calibrator
-  - 03-leakage-canary-scanner
+- 01-pairwise-bias-audit
+- 02-cohens-kappa-calibrator
+- 03-leakage-canary-scanner
 license: CC-BY-4.0

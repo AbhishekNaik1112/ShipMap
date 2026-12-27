@@ -1,0 +1,53 @@
+id: optimistic-ui-rollback
+title: Optimistic UI Updates & Deterministic Rollback Queues
+license: CC-BY-4.0
+definition: >-
+  Optimistic UI applies a user's mutation to local state immediately so the
+  interface feels instant while the network request is in flight. A sound
+  implementation tracks pending mutations by unique operation ID, reconciles
+  server confirmation, and restores the prior snapshot cleanly on failure.
+tags:
+  - fullstack
+  - state-management
+  - foundation
+layman_steps:
+  - title: Snapshot before updating the screen optimistically
+    explanation: >-
+      Before applying a status change or title edit to the UI list, record the
+      item's pre-mutation snapshot inside a pending operation entry keyed by a
+      unique mutation ID.
+    analogy: >-
+      Optimistic UI with rollback is like penciling a move on a shared wall
+      calendar while waiting for office confirmation: if the room is booked,
+      you erase only your pencil mark using the note you jotted down.
+  - title: Reconcile server confirmation cleanly
+    explanation: >-
+      When the server returns HTTP 200 with the authoritative task record,
+      remove the pending entry and replace the item with the server's canonical
+      version and timestamp.
+  - title: Roll back safely without clobbering newer edits
+    explanation: >-
+      If the API request fails, restore the task only if no newer pending
+      mutation for that same task supersedes it, and surface an explicit error
+      banner so the failure is never silent.
+sources:
+  - source_id: pragmatic-programmer
+    section: "Chapter 4: Pragmatic Paranoia — Balancing State Transitions"
+  - source_id: ddia-kleppmann
+    section: "Chapter 8: The Trouble with Distributed Systems — Partial Failures & Client State"
+quiz:
+  - id: optimistic-ui-snapshot-per-mutation
+    question: Why should an optimistic mutation queue store a per-mutation rollback snapshot keyed by mutation ID?
+    expected_answer: Storing the exact prior item state per mutation lets the client revert cleanly on server rejection without guessing what changed.
+    explanation: Explicit before-snapshots guarantee deterministic undo when an API request returns 409, 412, or 500.
+    common_misconception: Trying to "reverse" an optimistic status toggle by toggling backward again, which corrupts state if another mutation ran.
+  - id: optimistic-ui-superseding-mutations
+    question: Suppose a user edits task T1 twice in quick succession (mutation M1 then M2), and M1 fails while M2 is still pending or succeeded. What should happen?
+    expected_answer: Failing M1 must not overwrite T1 with M1's stale pre-edit snapshot if a newer mutation M2 has already superseded T1.
+    explanation: Tracking the latest active mutation ID per entity prevents out-of-order network responses from rolling back newer confirmed state.
+    common_misconception: Blindly restoring the initial snapshot on any network error regardless of subsequent mutations on the same record.
+  - id: optimistic-ui-surface-error-state
+    question: Why must a rolled-back optimistic mutation always record or display an explicit error notification?
+    expected_answer: Silent rollbacks confuse users because the card snaps back to its old column with no explanation, hiding real permission or network failures.
+    explanation: Pair every automatic rollback with an accessible error message and retry action so the user knows the change was not saved.
+    common_misconception: Reverting local state silently inside a catch block without updating error UI state.

@@ -1,0 +1,54 @@
+id: shared-client-server-contracts
+title: Shared Client-Server Type Contracts & Runtime Parsing
+license: CC-BY-4.0
+definition: >-
+  Shared client-server contracts define request, response, and status-transition
+  shapes once in TypeScript and enforce them with runtime boundary validators.
+  Static types alone vanish at runtime; pairing discriminated-union types with
+  runtime parsers catches malformed payloads before they corrupt UI or DB state.
+tags:
+  - fullstack
+  - typescript
+  - foundation
+layman_steps:
+  - title: Define one canonical task contract for both sides
+    explanation: >-
+      Keep task statuses, priority enums, and payload shapes in a single shared
+      contract module so frontend forms and backend handlers never drift on
+      field names or allowed values.
+    analogy: >-
+      A shared client-server contract is like a standardized shipping manifest
+      used by both the warehouse packer and the receiving dock—both check the
+      exact same column list before accepting a crate.
+  - title: Validate untrusted JSON at runtime, not just compile time
+    explanation: >-
+      TypeScript types disappear when compiled to JavaScript, so parse incoming
+      JSON bodies with an explicit runtime validator that rejects missing fields,
+      unknown keys, or invalid status strings.
+  - title: Enforce allowed state transitions explicitly
+    explanation: >-
+      Represent task workflow rules (such as `todo -> in_progress -> done`) as
+      a typed transition map so illegal jumps are rejected identically by UI
+      checks and API handlers.
+sources:
+  - source_id: pragmatic-programmer
+    section: "Chapter 2: A Pragmatic Approach — DRY and Orthogonality"
+  - source_id: repo-tanstack-router
+    section: "End-to-End Type-Safe Search & Route Contracts"
+    url: https://github.com/TanStack/router
+quiz:
+  - id: shared-contract-runtime-validation
+    question: If a TypeScript interface defines a task API response, why do you still need a runtime parser function at the network boundary?
+    expected_answer: TypeScript interfaces are erased during compilation and cannot inspect runtime JSON returned over HTTP or stored in localStorage.
+    explanation: Runtime validation catches schema drift, missing fields, or unexpected types at the boundary instead of letting undefined values crash downstream UI components.
+    common_misconception: Believing TypeScript type annotations automatically validate JSON returned from `fetch()` at runtime.
+  - id: shared-contract-discriminated-union
+    question: "Why is a discriminated union (`{ ok: true; data: T } | { ok: false; error: ValidationError }`) preferred over returning `T | null` from a parser?"
+    expected_answer: A discriminated union forces callers to narrow on `ok` and preserves structured error diagnostics when validation fails.
+    explanation: Returning `null` discards why parsing failed, whereas a tagged result object lets both servers and UI forms display exact field errors.
+    common_misconception: Returning `null` or casting `JSON.parse(raw) as Task` with an unchecked type assertion.
+  - id: shared-contract-transition-guard
+    question: Why should state-transition rules (`todo` -> `in_progress` -> `done`) live in the shared contract module rather than only in disabled button props?
+    expected_answer: UI button disabling only guides clicks; keeping the transition guard in the shared contract allows API routes and reducers to reject invalid transitions too.
+    explanation: Centralizing domain invariants prevents direct API requests or keyboard shortcuts from bypassing UI-only checks.
+    common_misconception: Assuming a disabled dropdown option in React guarantees the backend cannot receive an invalid status transition.

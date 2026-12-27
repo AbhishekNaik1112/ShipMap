@@ -2,25 +2,32 @@ id: sql-expense-ledger
 track_id: 00-foundation
 title: SQL Expense Ledger with Schema Migrations
 difficulty: foundation
+stage: beginner
 estimated_hours: 7
 runtime_tier: wasm
 stack:
-  - Python 3.11+
-  - SQLite
-  - SQL
-  - pytest
+- Python 3.11+
+- SQLite
+- SQL
+- pytest
 builds_on:
-  - cli-http-task-runner
-first_pass: Design a normalized integer-cents SQLite schema, build a checksum-verified forward-only migration runner, and verify indexed ledger reporting queries via EXPLAIN QUERY PLAN.
-final_capstone: Wire the migration runner, normalized ledger tables, and atomic transfer/reporting queries into a reproducible SQLite ledger module whose invariants hold under constraint failures.
+- cli-http-task-runner
+plain_english_summary: Build a personal expense book backed by a structured database that stores money
+  in whole cents so rounding errors never happen. You learn how to update table layouts safely over time
+  and keep account lookups fast as transactions grow.
+first_pass: Design a normalized integer-cents SQLite schema, build a checksum-verified forward-only migration
+  runner, and verify indexed ledger reporting queries via EXPLAIN QUERY PLAN.
+final_capstone: Wire the migration runner, normalized ledger tables, and atomic transfer/reporting queries
+  into a reproducible SQLite ledger module whose invariants hold under constraint failures.
 read_and_investigate:
-  - repo: simonw/sqlite-utils
-    url: https://github.com/simonw/sqlite-utils
-    target_paths:
-      - sqlite_utils/db.py
-    focus_question: How does sqlite-utils inspect existing table columns, foreign keys, and indexes safely before altering or querying SQLite schemas?
+- repo: simonw/sqlite-utils
+  url: https://github.com/simonw/sqlite-utils
+  target_paths:
+  - sqlite_utils/db.py
+  focus_question: How does sqlite-utils inspect existing table columns, foreign keys, and indexes safely
+    before altering or querying SQLite schemas?
 exercises:
-  - 01-normalized-ledger-schema
-  - 02-forward-migration-runner
-  - 03-indexed-ledger-queries
+- 01-normalized-ledger-schema
+- 02-forward-migration-runner
+- 03-indexed-ledger-queries
 license: CC-BY-4.0

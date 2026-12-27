@@ -1,0 +1,49 @@
+id: accessible-form-keyboard-menu/01-semantic-form-validation-aria
+slug: 01-semantic-form-validation-aria
+title: Accessible Form Validation & ARIA Error Binding
+order: 1
+stage: beginner
+estimated_minutes: 30
+runtime_tier: wasm
+concepts:
+  - accessible-form-validation
+  - semantic-html-landmarks
+  - keyboard-menu-focus-flow
+layman_steps:
+  - title: Check every field and collect structured error messages
+    explanation: >-
+      Validate `fullName`, `email`, and `role` in one pass so a single submit
+      shows every problem at once instead of forcing users to guess one box
+      at a time.
+    analogy: >-
+      Think of form validation like a pre-flight checklist: all warning lights
+      appear together on one summary card pointing straight to the first switch
+      that needs attention.
+  - title: Keep aria-invalid false until the user submits
+    explanation: >-
+      Avoid marking untouched inputs invalid on initial page load; only emit
+      `aria-invalid="true"` and attach `errorId` to `aria-describedby` after
+      `hasSubmitted` is true.
+  - title: Preserve existing helper hints inside aria-describedby
+    explanation: >-
+      When an input already has a helper hint ID (like password rules or email
+      format tips), keep both `hintId` and `errorId` space-separated inside
+      `aria-describedby` so screen readers announce both.
+try_first:
+  - Check what `aria-describedby` should look like when `hintId` is `"email-hint"` and `email` fails validation after submission.
+  - Verify `firstInvalidFieldId` points to `"fullName"` when both `fullName` and `email` fail.
+scope_guardrails:
+  - Use erasable TypeScript syntax only (no enum, namespace, or constructor parameter properties) and zero DOM globals.
+  - Use explicit `import type` / `export type` for type-only imports and exports.
+verification_spec:
+  mode: unit_tests
+  command: node --test tests/form_validation.test.ts
+  rubric:
+    - Validates fullName, email, and role deterministically and identifies the first invalid field for focus movement.
+    - Generates clear liveAnnouncement counts and errorId mappings.
+    - Binds aria-invalid and merged aria-describedby only when hasSubmitted is true.
+starter_files:
+  - form_validation.ts
+test_files:
+  - form_validation.test.ts
+license: CC-BY-4.0

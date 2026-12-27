@@ -1,0 +1,51 @@
+id: structured-json-logging-metrics
+title: Structured JSON Logging & Request Latency Metrics
+license: CC-BY-4.0
+definition: >-
+  Structured JSON logging emits one machine-parseable JSON object per log event
+  with consistent fields such as timestamp, level, route, status_code, and
+  latency_ms. Parsing structured logs lets engineers derive request counts, 5xx
+  error rates, and p95 latency metrics reliably without fragile regex scraping.
+tags:
+  - devops-sre
+  - observability
+  - metrics
+  - foundation
+layman_steps:
+  - title: Write labeled log cards instead of messy prose lines
+    explanation: >-
+      Free-form text logs break dashboards the moment someone changes wording or puts
+      a space in a path. Emitting one JSON line per event gives every log parser
+      clean, named fields.
+    analogy: >-
+      Like filling out a printed receipt with separate boxes for Date, Item, Status,
+      and Amount instead of scribbling a sentence on a napkin.
+  - title: Keep required telemetry keys consistent across every event
+    explanation: >-
+      Include standardized fields—such as ts, level, service, route, status, and
+      latency_ms—and never allow malformed values or multiline newlines to split records.
+  - title: Aggregate error rates and p95 latency from the stream
+    explanation: >-
+      Parse JSON log lines sequentially, track malformed lines separately, and compute
+      total requests, 5xx error rate, and high-percentile latency to spot slowdowns early.
+sources:
+  - source_id: sre-workbook-google
+    section: "Chapter 2: Implementing SLOs — Selecting SLIs & Latency Percentiles"
+  - source_id: release-it-nygard
+    section: "Chapter 13: Transparency — Logging & Metrics"
+quiz:
+  - id: json-logs-why-p95
+    question: Why do SRE teams measure p95 or p99 latency from structured request logs instead of relying solely on average latency?
+    expected_answer: Averages hide slow tail requests experienced by real users; a small fraction of very slow responses can severely degrade reliability while mean latency looks normal.
+    explanation: Percentile metrics expose tail latency spikes caused by lock contention, cold caches, or retries that averages mask.
+    common_misconception: Assuming an average latency of 50 ms means 95% of users experience roughly 50 ms response times.
+  - id: json-logs-newline-safety
+    question: Why must structured JSON loggers emit compact single-line JSON records without embedded raw newlines?
+    expected_answer: Log shippers read stdout line by line, so unescaped raw newlines split one event across multiple lines and break JSON parsing downstream.
+    explanation: Using single-line JSON serialization (`json.dumps(...)` without indent) ensures each log event remains one valid JSONL record.
+    common_misconception: Pretty-printing JSON logs with `indent=2` in production stdout for human readability.
+  - id: json-logs-malformed-handling
+    question: How should a log metrics aggregator handle an occasional corrupted or non-JSON line in a log stream?
+    expected_answer: Skip the malformed line, increment a malformed-line counter, and continue aggregating valid records rather than crashing the entire pipeline.
+    explanation: Counting malformed lines preserves visibility into logging regressions without blinding operational metrics during partial crashes.
+    common_misconception: Letting a single malformed stdout line raise an unhandled JSONDecodeError that aborts metric collection.

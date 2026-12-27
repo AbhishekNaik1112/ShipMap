@@ -1,33 +1,54 @@
 id: stripe-style-idempotency-keys
 title: Stripe-Style Idempotency Keys & Payload Fingerprinting
 license: CC-BY-4.0
-definition: >-
-  An idempotency key ledger ensures retried mutating POST requests execute a
-  side effect at most once. The server claims the key inside an ACID transaction,
-  compares a SHA-256 canonical payload fingerprint to reject key reuse with
-  mismatched parameters, rejects concurrent duplicates in flight, and replays stored responses.
+definition: An idempotency key ledger ensures retried mutating POST requests execute a side effect at
+  most once. The server claims the key inside an ACID transaction, compares a SHA-256 canonical payload
+  fingerprint to reject key reuse with mismatched parameters, rejects concurrent duplicates in flight,
+  and replays stored responses.
+layman_steps:
+- title: Turn retried payment requests into safe replays
+  explanation: An idempotency key ledger saves the result of a mutating request under a client-supplied
+    key so retries replay the original outcome instead of charging twice.
+  analogy: Like giving your coat check ticket a unique number—handing the same ticket number back twice
+    returns your coat receipt, never a second charge.
+- title: Why reusing keys across payloads or crashes is risky
+  explanation: Reusing an old key for a different amount hides bugs, while leaving an unfinished key locked
+    after a crash permanently blocks future retries.
+- title: Claim atomically, fingerprint payload, and release on crash
+  explanation: Insert an in-progress claim in a transaction, reject differing canonical SHA-256 fingerprints
+    or concurrent runs, save responses on success, and delete claims on error.
 tags:
-  - backend
-  - idempotency
-  - acid
+- backend
+- idempotency
+- acid
 sources:
-  - source_id: stripe-idempotency-docs
-    section: "Idempotent Requests — Lifecycle & Payload Mismatch"
-  - source_id: ddia-kleppmann
-    section: "Chapter 11: Stream Processing — Idempotence"
+- source_id: stripe-idempotency-docs
+  section: Idempotent Requests — Lifecycle & Payload Mismatch
+- source_id: ddia-kleppmann
+  section: 'Chapter 11: Stream Processing — Idempotence'
 quiz:
-  - id: idk-payload-fingerprint
-    question: Why must an idempotency key store a hash of the request payload alongside the key itself?
-    expected_answer: Comparing the incoming payload hash catches client bugs where the same idempotency key is accidentally reused for a different charge amount or target.
-    explanation: Returning a cached $10 receipt for a $99 request with the same key would silently corrupt financial state; returning 422/409 conflict fails safely.
-    common_misconception: Looking up only the idempotency key string without checking whether the request parameters still match.
-  - id: idk-in-progress-race
-    question: What should the API do when a second request arrives with the same idempotency key while the first request is still in progress?
-    expected_answer: Reject the concurrent duplicate with an in-progress conflict error (such as HTTP 409) instead of executing the mutation a second time.
-    explanation: Claiming the key in an in_progress row inside an immediate transaction prevents race conditions before calling downstream payment gateways.
-    common_misconception: Checking for a completed record before starting work without inserting an atomic in_progress lock row first.
-  - id: idk-deterministic-canonicalization
-    question: How should JSON request parameters be serialized before hashing them into an idempotency fingerprint?
-    expected_answer: Use canonical deterministic serialization such as sorted dictionary keys and fixed separators so key reordering does not cause false mismatches.
-    explanation: Two identical JSON objects with keys in different orders represent the same request semantics and should hash identically.
-    common_misconception: Hashing raw unnormalized JSON strings where whitespace or key order differences trigger spurious mismatch errors.
+- id: idk-payload-fingerprint
+  question: Why must an idempotency key store a hash of the request payload alongside the key itself?
+  expected_answer: Comparing the incoming payload hash catches client bugs where the same idempotency
+    key is accidentally reused for a different charge amount or target.
+  explanation: Returning a cached $10 receipt for a $99 request with the same key would silently corrupt
+    financial state; returning 422/409 conflict fails safely.
+  common_misconception: Looking up only the idempotency key string without checking whether the request
+    parameters still match.
+- id: idk-in-progress-race
+  question: What should the API do when a second request arrives with the same idempotency key while the
+    first request is still in progress?
+  expected_answer: Reject the concurrent duplicate with an in-progress conflict error (such as HTTP 409)
+    instead of executing the mutation a second time.
+  explanation: Claiming the key in an in_progress row inside an immediate transaction prevents race conditions
+    before calling downstream payment gateways.
+  common_misconception: Checking for a completed record before starting work without inserting an atomic
+    in_progress lock row first.
+- id: idk-deterministic-canonicalization
+  question: How should JSON request parameters be serialized before hashing them into an idempotency fingerprint?
+  expected_answer: Use canonical deterministic serialization such as sorted dictionary keys and fixed
+    separators so key reordering does not cause false mismatches.
+  explanation: Two identical JSON objects with keys in different orders represent the same request semantics
+    and should hash identically.
+  common_misconception: Hashing raw unnormalized JSON strings where whitespace or key order differences
+    trigger spurious mismatch errors.

@@ -1,34 +1,56 @@
 id: openapi-contract-testing
 title: OpenAPI Schema Contract Verification & Drift Detection
 license: CC-BY-4.0
-definition: >-
-  OpenAPI contract testing validates live HTTP responses against a service's
-  declared OpenAPI 3.1 path, status code, media type, and JSON Schema definitions.
-  Enforcing strict type checks, required fields, and additionalProperties guards
-  catches breaking payload drift before frontend or external consumers fail in production.
+definition: OpenAPI contract testing validates live HTTP responses against a service's declared OpenAPI
+  3.1 path, status code, media type, and JSON Schema definitions. Enforcing strict type checks, required
+  fields, and additionalProperties guards catches breaking payload drift before frontend or external consumers
+  fail in production.
+layman_steps:
+- title: Check that live APIs match their published blueprint
+  explanation: OpenAPI contract testing validates real HTTP responses—status codes, content types, and
+    JSON bodies—against the service's formal OpenAPI specification.
+  analogy: Like inspecting every item coming off an assembly line with precision calipers to verify it
+    still matches the engineering blueprint.
+- title: Why subtle payload drift breaks clients
+  explanation: Even when unit tests pass, renaming a field, changing an integer to a string, or adding
+    unexpected properties can crash mobile or partner integrations.
+- title: Resolve schema refs and guard strict JSON types
+  explanation: Look up path, method, status, and normalized media type in the spec, follow nested $ref
+    schemas, and reject mismatched types or disallowed extra keys.
 tags:
-  - openapi
-  - contract-testing
-  - qa
-  - api
+- openapi
+- contract-testing
+- qa
+- api
 sources:
-  - source_id: openapi-spec-3-1
-    section: "Section 4.8.14: Operation & Responses Objects"
-  - source_id: json-schema-2020
-    section: "Section 10: Applicator Keywords & additionalProperties"
+- source_id: openapi-spec-3-1
+  section: 'Section 4.8.14: Operation & Responses Objects'
+- source_id: json-schema-2020
+  section: 'Section 10: Applicator Keywords & additionalProperties'
 quiz:
-  - id: openapi-contract-drift-detection
-    question: Why does an HTTP 200 status assertion alone fail to catch breaking API contract regressions?
-    expected_answer: An endpoint can return HTTP 200 while renaming required fields, changing integer types to strings, or returning the wrong media type.
-    explanation: Contract verification checks status code, Content-Type media type, required keys, and field schemas against the OpenAPI specification simultaneously.
-    common_misconception: Treating status == 200 checks in integration tests as sufficient proof that the API adheres to its published OpenAPI schema.
-  - id: openapi-additional-properties-guard
-    question: What security and contract defect does additionalProperties false prevent in API response validation?
-    expected_answer: It rejects unexpected or leaked internal fields (such as password hashes or debug metadata) that were not declared in the response schema.
-    explanation: Failing contract checks on undeclared properties surfaces accidental serializer changes and sensitive data exposure immediately in CI.
-    common_misconception: Assuming JSON Schema ignores extra object keys by default unless additionalProperties is explicitly inspected by the validator.
-  - id: openapi-status-content-type-match
-    question: Why must an OpenAPI contract checker strip charset parameters when matching Content-Type headers against response media types?
-    expected_answer: Servers commonly send 'application/json; charset=utf-8', which matches the OpenAPI media key 'application/json' once parameters are normalized.
-    explanation: Parsing the base media type before semicolon parameters avoids false test failures while still catching HTML error pages returned with text/html.
-    common_misconception: Performing raw string equality on Content-Type headers or skipping media-type checks altogether during contract validation.
+- id: openapi-contract-drift-detection
+  question: Why does an HTTP 200 status assertion alone fail to catch breaking API contract regressions?
+  expected_answer: An endpoint can return HTTP 200 while renaming required fields, changing integer types
+    to strings, or returning the wrong media type.
+  explanation: Contract verification checks status code, Content-Type media type, required keys, and field
+    schemas against the OpenAPI specification simultaneously.
+  common_misconception: Treating status == 200 checks in integration tests as sufficient proof that the
+    API adheres to its published OpenAPI schema.
+- id: openapi-additional-properties-guard
+  question: What security and contract defect does additionalProperties false prevent in API response
+    validation?
+  expected_answer: It rejects unexpected or leaked internal fields (such as password hashes or debug metadata)
+    that were not declared in the response schema.
+  explanation: Failing contract checks on undeclared properties surfaces accidental serializer changes
+    and sensitive data exposure immediately in CI.
+  common_misconception: Assuming JSON Schema ignores extra object keys by default unless additionalProperties
+    is explicitly inspected by the validator.
+- id: openapi-status-content-type-match
+  question: Why must an OpenAPI contract checker strip charset parameters when matching Content-Type headers
+    against response media types?
+  expected_answer: Servers commonly send 'application/json; charset=utf-8', which matches the OpenAPI
+    media key 'application/json' once parameters are normalized.
+  explanation: Parsing the base media type before semicolon parameters avoids false test failures while
+    still catching HTML error pages returned with text/html.
+  common_misconception: Performing raw string equality on Content-Type headers or skipping media-type
+    checks altogether during contract validation.

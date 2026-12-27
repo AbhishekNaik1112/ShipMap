@@ -1,0 +1,54 @@
+id: optimistic-concurrency-etags
+title: Optimistic Concurrency Control with HTTP ETags & If-Match
+license: CC-BY-4.0
+definition: >-
+  Optimistic concurrency control prevents lost updates when two clients edit
+  the same resource concurrently. The server attaches a version validator
+  (`ETag`) to every representation and requires mutating `PUT` or `PATCH`
+  requests to supply `If-Match`, returning `412 Precondition Failed` on mismatch.
+tags:
+  - http-apis
+  - concurrency
+  - foundation
+layman_steps:
+  - title: Stamp every resource response with an ETag version tag
+    explanation: >-
+      Compute a deterministic strong ETag (such as a SHA-256 digest of the
+      canonical resource state or version counter) and include it in the
+      response headers when reading or creating a record.
+    analogy: >-
+      ETag concurrency is like checking out a shared document with a stamp
+      "Edition #3": if a teammate saves Edition #4 while you are typing, the
+      desk rejects your "Save over Edition #3" slip so you do not wipe out
+      their edit.
+  - title: Require If-Match on updates to prove fresh knowledge
+    explanation: >-
+      When a client updates a note, check the incoming `If-Match` header against
+      the stored resource's current ETag before applying any mutation.
+  - title: Reject stale updates with 412 Precondition Failed
+    explanation: >-
+      If `If-Match` does not match the current ETag, leave the stored record
+      untouched and return HTTP 412 (or 428 Precondition Required if missing)
+      so the client can refetch and merge safely.
+sources:
+  - source_id: rfc-9110-http
+    section: "Section 13.1.1: If-Match & Section 15.5.13: 412 Precondition Failed"
+    url: https://www.rfc-editor.org/rfc/rfc9110
+  - source_id: ddia-kleppmann
+    section: "Chapter 7: Transactions — Lost Updates and Compare-and-Set"
+quiz:
+  - id: etag-lost-update-prevention
+    question: 'What concurrency anomaly does requiring `If-Match: "<etag>"` on PATCH/PUT requests prevent?'
+    expected_answer: It prevents lost updates where a second writer blindly overwrites changes committed by another client after the second writer read the resource.
+    explanation: Comparing the client's expected ETag against the server's current ETag acts as an HTTP compare-and-swap guard.
+    common_misconception: Assuming last-write-wins overwrites are harmless when two users or tabs edit the same note concurrently.
+  - id: etag-mismatch-status-code
+    question: Which HTTP status code should an API return when a client sends an `If-Match` header whose ETag no longer matches the current resource version?
+    expected_answer: HTTP 412 Precondition Failed, leaving the existing resource state unmodified.
+    explanation: RFC 9110 specifies 412 Precondition Failed whenever a conditional request precondition such as `If-Match` evaluates to false.
+    common_misconception: Returning HTTP 404 Not Found or 500 Internal Server Error when an ETag precondition fails.
+  - id: etag-missing-if-match-428
+    question: When an endpoint enforces optimistic concurrency and a client omits `If-Match` completely, what status code communicates that a precondition header is required?
+    expected_answer: HTTP 428 Precondition Required (per RFC 6585), signaling that the client must supply `If-Match` before mutating.
+    explanation: Distinguishing 428 (header omitted) from 412 (header stale) helps API callers diagnose missing client headers vs. concurrent edit conflicts.
+    common_misconception: Silently skipping the ETag check whenever the `If-Match` header is absent, which lets unguarded clients bypass concurrency protection.

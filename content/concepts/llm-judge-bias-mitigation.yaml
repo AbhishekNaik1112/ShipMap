@@ -1,34 +1,55 @@
 id: llm-judge-bias-mitigation
 title: LLM-as-a-Judge Position & Verbosity Bias Mitigation
 license: CC-BY-4.0
-definition: >-
-  LLM judges exhibit systematic biases—most notably position bias (preferring whichever
-  candidate appears first or second) and verbosity bias (favoring longer answers
-  regardless of accuracy). Mitigating these flaws requires randomized or dual-swapped
-  A/B ordering, explicit rubric anchors, and flagging order-inconsistent verdicts.
+definition: LLM judges exhibit systematic biases—most notably position bias (preferring whichever candidate
+  appears first or second) and verbosity bias (favoring longer answers regardless of accuracy). Mitigating
+  these flaws requires randomized or dual-swapped A/B ordering, explicit rubric anchors, and flagging
+  order-inconsistent verdicts.
+layman_steps:
+- title: Stop AI graders from playing favorites
+  explanation: LLM judge bias mitigation detects and neutralizes systematic quirks such as preferring
+    whichever answer sits first or whichever answer is wordier.
+  analogy: Like blindfolding taste-test judges and swapping which plate sits on the left versus right
+    so presentation order never sways the winner.
+- title: Why single-order judging skews benchmarks
+  explanation: Without order swapping and length checks, an evaluation can crown a padded, verbose, or
+    first-slot response over a concise, accurate answer.
+- title: Run swapped pairs and audit padding controls
+  explanation: Evaluate every pair in both A/B and B/A orders, convert order-contradicting verdicts into
+    inconsistent ties, and track position and verbosity bias rates.
 tags:
-  - evaluation
-  - llm-judge
-  - bias
+- evaluation
+- llm-judge
+- bias
 sources:
-  - source_id: zheng-llm-judge-2023
-    section: "Section 3: Limitations of LLM-as-a-Judge (Position & Verbosity Bias)"
-    url: https://arxiv.org/abs/2306.05685
-  - source_id: ai-engineering-huyen
-    section: "Chapter 4: Evaluate AI Systems — AI-as-a-Judge Pitfalls"
+- source_id: zheng-llm-judge-2023
+  section: 'Section 3: Limitations of LLM-as-a-Judge (Position & Verbosity Bias)'
+  url: https://arxiv.org/abs/2306.05685
+- source_id: ai-engineering-huyen
+  section: 'Chapter 4: Evaluate AI Systems — AI-as-a-Judge Pitfalls'
 quiz:
-  - id: judge-position-swap
-    question: How does dual-order position swapping detect position bias in pairwise LLM evaluation?
-    expected_answer: Run the judge twice on (A, B) and (B, A); a consistent verdict flips from A-wins to B-wins, whereas choosing slot 1 both times exposes position bias and resolves to a tie or review flag.
-    explanation: Swapping candidate order separates genuine quality preference from slot preference without needing extra human labels.
-    common_misconception: Running each pairwise comparison once in fixed (baseline, candidate) order and trusting raw win rates.
-  - id: judge-verbosity-bias
-    question: How can an evaluation harness audit whether an LLM judge suffers from verbosity bias?
-    expected_answer: Measure the correlation between response token/word length and judge score on length-matched or padded distractors that add fluff without extra facts.
-    explanation: Injecting neutral length-inflated negative controls reveals if the judge rewards padding over factual precision.
-    common_misconception: Assuming longer model responses naturally deserve higher judge scores because they appear more thorough.
-  - id: judge-discrete-rubric
-    question: Why do calibrated eval rubrics prefer narrow anchored scales (e.g., 1–4 with explicit criteria per level) over open 0–100 scores?
-    expected_answer: Unanchored 0–100 scales suffer severe clustering and drift across prompts, whereas anchored 3–5 level rubrics constrain variance and align with human annotators.
-    explanation: Defining concrete observable evidence for each discrete score level turns subjective ratings into reproducible classifications.
-    common_misconception: Asking an LLM judge to rate quality "from 1 to 100" expecting fine-grained numerical calibration.
+- id: judge-position-swap
+  question: How does dual-order position swapping detect position bias in pairwise LLM evaluation?
+  expected_answer: Run the judge twice on (A, B) and (B, A); a consistent verdict flips from A-wins to
+    B-wins, whereas choosing slot 1 both times exposes position bias and resolves to a tie or review flag.
+  explanation: Swapping candidate order separates genuine quality preference from slot preference without
+    needing extra human labels.
+  common_misconception: Running each pairwise comparison once in fixed (baseline, candidate) order and
+    trusting raw win rates.
+- id: judge-verbosity-bias
+  question: How can an evaluation harness audit whether an LLM judge suffers from verbosity bias?
+  expected_answer: Measure the correlation between response token/word length and judge score on length-matched
+    or padded distractors that add fluff without extra facts.
+  explanation: Injecting neutral length-inflated negative controls reveals if the judge rewards padding
+    over factual precision.
+  common_misconception: Assuming longer model responses naturally deserve higher judge scores because
+    they appear more thorough.
+- id: judge-discrete-rubric
+  question: Why do calibrated eval rubrics prefer narrow anchored scales (e.g., 1–4 with explicit criteria
+    per level) over open 0–100 scores?
+  expected_answer: Unanchored 0–100 scales suffer severe clustering and drift across prompts, whereas
+    anchored 3–5 level rubrics constrain variance and align with human annotators.
+  explanation: Defining concrete observable evidence for each discrete score level turns subjective ratings
+    into reproducible classifications.
+  common_misconception: Asking an LLM judge to rate quality "from 1 to 100" expecting fine-grained numerical
+    calibration.

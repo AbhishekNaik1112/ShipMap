@@ -1,0 +1,45 @@
+id: risk-based-smoke-test-suite/03-api-smoke-contract-assertions
+slug: 03-api-smoke-contract-assertions
+title: API Smoke Contract Assertions & Response Inspector
+order: 3
+stage: beginner
+estimated_minutes: 30
+runtime_tier: wasm
+concepts:
+  - api-smoke-contract-assertions
+  - risk-based-test-prioritization
+  - json-schema-structured-output
+layman_steps:
+  - title: Verify status code and Content-Type header together
+    explanation: >-
+      Check that the HTTP status matches expected_status and that the Content-Type
+      header (ignoring charset suffixes) matches application/json before parsing the body.
+    analogy: >-
+      Like reading both the seal and the label on a medicine bottle before opening
+      it—an HTML login page returning status 200 should fail immediately.
+  - title: Parse JSON bodies and validate exact field types
+    explanation: >-
+      Confirm required keys exist and match expected Python types, rejecting strings
+      where integers are expected and booleans where integers are expected.
+  - title: Aggregate every violation across a smoke check suite
+    explanation: >-
+      Collect all mismatched statuses, missing fields, and wrong types in a clear
+      structured report so one run surfaces every broken endpoint at once.
+try_first:
+  - 'Check header lookup when a server sends `"content-type": "application/json; charset=utf-8"`—case-insensitive lookup and `;` splitting must handle it cleanly!'
+  - 'Ensure `"count": True` fails when `required_fields={"count": int}`.'
+scope_guardrails:
+  - Inspect pre-captured response dictionaries (`status_code`, `headers`, `body`); do not open live network sockets.
+  - Use Python standard library `json` only.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_smoke_assertions.py -v
+  rubric:
+    - Validates status codes, case-insensitive `Content-Type` headers, and JSON object bodies.
+    - Detects missing required fields and strict type mismatches (including `bool` vs `int`).
+    - Summarizes multi-endpoint smoke results in `run_smoke_suite`.
+starter_files:
+  - smoke_assertions.py
+test_files:
+  - test_smoke_assertions.py
+license: CC-BY-4.0

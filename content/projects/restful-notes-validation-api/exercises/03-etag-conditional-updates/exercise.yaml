@@ -1,0 +1,48 @@
+id: restful-notes-validation-api/03-etag-conditional-updates
+slug: 03-etag-conditional-updates
+title: Optimistic Concurrency with ETag & If-Match Guards
+order: 3
+stage: beginner
+estimated_minutes: 35
+runtime_tier: wasm
+concepts:
+  - optimistic-concurrency-etags
+  - structured-api-error-envelopes
+  - cursor-based-pagination
+layman_steps:
+  - title: Stamp every note with a deterministic quoted ETag
+    explanation: >-
+      Hash the note's canonical `{id, title, body, version}` fields with SHA-256
+      and wrap a short hex prefix in double quotes (such as `"a1b2c3d4..."`) to
+      create a valid HTTP strong ETag.
+    analogy: >-
+      Think of an ETag like a tamper-evident edition stamp on a notebook page:
+      any change to title, body, or version produces a brand-new stamp.
+  - title: Support 304 Not Modified on conditional GETs
+    explanation: >-
+      When a reader passes `If-None-Match` matching the note's current ETag,
+      return HTTP `304` with the `ETag` header and no body so unchanged clients
+      skip redundant payload parsing.
+  - title: Require If-Match on PATCH and reject stale stamps with 412
+    explanation: >-
+      If `If-Match` is missing, return `428 Precondition Required`. If `If-Match`
+      does not match the current ETag, return `412 Precondition Failed` without
+      altering the saved note.
+try_first:
+  - Trace two clients reading version 1, client A patching successfully to version 2, and client B attempting to patch with version 1's ETag.
+  - 'Verify `get_note` returns `(304, {"ETag": current_etag}, None)` when `if_none_match` matches.'
+scope_guardrails:
+  - Return deep-copied note dicts so caller mutations cannot bypass service state.
+  - Enforce 428 when `if_match` is missing and 412 when `if_match` is stale.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_etag_notes.py -v
+  rubric:
+    - Computes deterministic quoted strong ETags that change whenever note content or version changes.
+    - Returns 304 Not Modified on matching If-None-Match GET requests.
+    - Returns 428 when If-Match is omitted, 412 when stale, and 200 with incremented version and new ETag on valid PATCH.
+starter_files:
+  - etag_notes.py
+test_files:
+  - test_etag_notes.py
+license: CC-BY-4.0

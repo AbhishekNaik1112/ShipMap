@@ -2,27 +2,42 @@ id: deterministic-coding-eval/02-isolated-subprocess-grader
 slug: 02-isolated-subprocess-grader
 title: Isolated Subprocess Grader & Failure Taxonomy
 order: 2
+stage: intermediate
 estimated_minutes: 90
 runtime_tier: local_cli
 concepts:
-  - deterministic-eval-sandboxing
-  - cli-argument-parsing
-  - atomic-file-writes
+- deterministic-eval-sandboxing
+- cli-argument-parsing
+- atomic-file-writes
+layman_steps:
+- title: Run untrusted code in a clean box
+  explanation: Importing generated code directly into your test runner lets infinite loops freeze the
+    harness or read your secret environment variables.
+  analogy: Like testing an unknown electrical gadget inside a fenced workbench with its own fuse and timer
+    instead of plugging it into your main server.
+- title: Scrub secrets and enforce timeouts
+  explanation: Launch each trial in an isolated temporary folder and child process with sensitive environment
+    variables stripped and a strict runtime deadline.
+- title: Classify every failure mode cleanly
+  explanation: Separate passed tests from assertion failures, syntax or runtime errors, and timeouts so
+    reports show how code failed, not just that it failed.
 try_first:
-  - Trace what happens if candidate code prints to stdout, loops forever, or tries to read os.environ['SECRET_API_KEY'].
-  - Distinguish AssertionError (status='failed') from SyntaxError/ImportError/NameError (status='error') and TimeoutExpired (status='timed_out').
+- Trace what happens if candidate code prints to stdout, loops forever, or tries to read os.environ['SECRET_API_KEY'].
+- Distinguish AssertionError (status='failed') from SyntaxError/ImportError/NameError (status='error')
+  and TimeoutExpired (status='timed_out').
 scope_guardrails:
-  - Isolate via tempfile.TemporaryDirectory + subprocess.run with scrubbed env; do not require Docker inside unit tests.
-  - Execute candidate_code + test_code inside a fresh Python -I (isolated mode) subprocess.
+- Isolate via tempfile.TemporaryDirectory + subprocess.run with scrubbed env; do not require Docker inside
+  unit tests.
+- Execute candidate_code + test_code inside a fresh Python -I (isolated mode) subprocess.
 verification_spec:
   mode: unit_tests
   command: pytest tests/test_subprocess_grader.py -v
   rubric:
-    - Passing solutions return status='passed' with elapsed_ms recorded.
-    - Infinite loops terminate within timeout_seconds and return status='timed_out'.
-    - Host environment secrets are absent inside the child subprocess environment.
+  - Passing solutions return status='passed' with elapsed_ms recorded.
+  - Infinite loops terminate within timeout_seconds and return status='timed_out'.
+  - Host environment secrets are absent inside the child subprocess environment.
 starter_files:
-  - subprocess_grader.py
+- subprocess_grader.py
 test_files:
-  - test_subprocess_grader.py
+- test_subprocess_grader.py
 license: CC-BY-4.0

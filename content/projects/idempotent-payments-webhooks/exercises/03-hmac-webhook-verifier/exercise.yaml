@@ -2,27 +2,41 @@ id: idempotent-payments-webhooks/03-hmac-webhook-verifier
 slug: 03-hmac-webhook-verifier
 title: Constant-Time HMAC Webhook Signer & Replay Verifier
 order: 3
+stage: intermediate
 estimated_minutes: 80
 runtime_tier: cloud_sandbox
 concepts:
-  - hmac-webhook-signatures
-  - stripe-style-idempotency-keys
-  - http-idempotency
+- hmac-webhook-signatures
+- stripe-style-idempotency-keys
+- http-idempotency
+layman_steps:
+- title: Verify who actually sent the message
+  explanation: Anyone on the internet can post JSON to a public webhook URL, so your server must verify
+    a cryptographic signature made with a shared secret.
+  analogy: Like checking a wax seal stamped with a private signet ring and verifying today's date before
+    opening an urgent financial letter.
+- title: Sign raw bytes and check timestamps
+  explanation: Compute the signature over the timestamp and exact raw body bytes, reject old timestamps
+    outside the replay window, and compare hashes in constant time.
+- title: Support rotating secrets smoothly
+  explanation: Check multiple active signatures and secret keys in the header so teams can swap in a new
+    webhook secret without breaking deliveries mid-rollout.
 try_first:
-  - Inspect why raw payload bytes (not re-serialized JSON) must be signed and verified.
-  - Trace how multiple v1= signatures in a header enable zero-downtime secret rotation.
+- Inspect why raw payload bytes (not re-serialized JSON) must be signed and verified.
+- Trace how multiple v1= signatures in a header enable zero-downtime secret rotation.
 scope_guardrails:
-  - Use Python stdlib hmac and hashlib with hmac.compare_digest; never compare digests with ==.
-  - Keep timestamp replay checks deterministic via the injected clock callable.
+- Use Python stdlib hmac and hashlib with hmac.compare_digest; never compare digests with ==.
+- Keep timestamp replay checks deterministic via the injected clock callable.
 verification_spec:
   mode: unit_tests
   command: pytest tests/test_webhook_verifier.py -v
   rubric:
-    - sign_webhook_payload produces t=<ts>,v1=<hex> matching HMAC-SHA256 over f"{ts}.".encode() + payload.
-    - Verifier rejects missing headers, malformed headers, expired timestamps outside tolerance, and invalid signatures with structured reasons.
-    - Multiple v1 signatures and rotated secret lists verify cleanly via constant-time hmac.compare_digest.
+  - sign_webhook_payload produces t=<ts>,v1=<hex> matching HMAC-SHA256 over f"{ts}.".encode() + payload.
+  - Verifier rejects missing headers, malformed headers, expired timestamps outside tolerance, and invalid
+    signatures with structured reasons.
+  - Multiple v1 signatures and rotated secret lists verify cleanly via constant-time hmac.compare_digest.
 starter_files:
-  - webhook_verifier.py
+- webhook_verifier.py
 test_files:
-  - test_webhook_verifier.py
+- test_webhook_verifier.py
 license: CC-BY-4.0

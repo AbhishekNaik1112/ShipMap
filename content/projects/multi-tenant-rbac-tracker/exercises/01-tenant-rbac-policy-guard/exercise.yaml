@@ -2,27 +2,43 @@ id: multi-tenant-rbac-tracker/01-tenant-rbac-policy-guard
 slug: 01-tenant-rbac-policy-guard
 title: Tenant-First RBAC Policy Guard (TypeScript)
 order: 1
+stage: advanced
 estimated_minutes: 90
 runtime_tier: local_cli
 concepts:
-  - multi-tenant-rbac-isolation
-  - tool-validation-guardrails
-  - http-idempotency
+- multi-tenant-rbac-isolation
+- tool-validation-guardrails
+- http-idempotency
+layman_steps:
+- title: Check company walls before user roles
+  explanation: Even an organization owner in Company A must never view or edit an issue belonging to Company
+    B.
+  analogy: Like a hotel master keycard that opens every door on your floor, yet still fails completely
+    on every room inside a different building.
+- title: Hide foreign records without leaking clues
+  explanation: When a user asks for a record from another tenant, return a not-found result instead of
+    access-denied so attackers cannot probe whether an ID exists.
+- title: Enforce layered role rules
+  explanation: Evaluate viewer, member, admin, and owner permissions consistently so regular members can
+    update their own open issues without editing locked or others' items.
 try_first:
-  - Verify why cross-tenant requests return statusCode 404 instead of 403 when actor.tenantId differs from resource.tenantId.
-  - Trace how member vs admin capabilities diverge when an issue is authored by another user or marked locked.
+- Verify why cross-tenant requests return statusCode 404 instead of 403 when actor.tenantId differs from
+  resource.tenantId.
+- Trace how member vs admin capabilities diverge when an issue is authored by another user or marked locked.
 scope_guardrails:
-  - Keep policy evaluation pure and synchronous in memory without external IAM or database dependencies.
-  - Use Node 22 erasable TypeScript syntax only (type aliases and interfaces; no enum or parameter properties).
+- Keep policy evaluation pure and synchronous in memory without external IAM or database dependencies.
+- Use Node 22 erasable TypeScript syntax only (type aliases and interfaces; no enum or parameter properties).
 verification_spec:
   mode: contract_tests
   command: node --test tests/rbac_guard.test.ts
   rubric:
-    - Cross-tenant access always fails closed with allowed=false and statusCode=404 regardless of actor role.
-    - Role permissions follow viewer < member < admin < owner, restricting member updates to unlocked self-authored issues.
-    - filterVisibleIssues strips foreign tenant resources while preserving tenant issue order.
+  - Cross-tenant access always fails closed with allowed=false and statusCode=404 regardless of actor
+    role.
+  - Role permissions follow viewer < member < admin < owner, restricting member updates to unlocked self-authored
+    issues.
+  - filterVisibleIssues strips foreign tenant resources while preserving tenant issue order.
 starter_files:
-  - rbac_guard.ts
+- rbac_guard.ts
 test_files:
-  - rbac_guard.test.ts
+- rbac_guard.test.ts
 license: CC-BY-4.0

@@ -1,34 +1,57 @@
 id: multi-tenant-rbac-isolation
 title: Multi-Tenant RBAC & Row-Level Tenant Isolation
 license: CC-BY-4.0
-definition: >-
-  Multi-tenant Role-Based Access Control (RBAC) binds every authenticated actor to
-  an explicit tenant scope and role permission matrix. Authorization checks must
-  validate tenant membership before evaluating role capabilities and fail closed on
-  cross-tenant requests so callers cannot probe foreign tenant resource IDs.
+definition: Multi-tenant Role-Based Access Control (RBAC) binds every authenticated actor to an explicit
+  tenant scope and role permission matrix. Authorization checks must validate tenant membership before
+  evaluating role capabilities and fail closed on cross-tenant requests so callers cannot probe foreign
+  tenant resource IDs.
+layman_steps:
+- title: Lock each company's data behind strict walls
+  explanation: Multi-tenant RBAC checks both which organization an actor belongs to and what role permissions
+    they hold before allowing any read or write.
+  analogy: Like a shared office tower where your company badge only unlocks your company's suite, and
+    your job role controls which cabinets inside that suite open.
+- title: Why checking roles without tenants leaks data
+  explanation: If code checks only whether someone is an admin without confirming their tenant ID matches
+    the record, an admin from Company A can read or edit Company B's issues.
+- title: Check tenant first and hide foreign IDs
+  explanation: Verify tenant membership before role rules, return 404 rather than 403 on cross-tenant
+    lookups to block ID guessing, and enforce viewer-to-owner capabilities.
 tags:
-  - rbac
-  - multi-tenancy
-  - authorization
-  - security
+- rbac
+- multi-tenancy
+- authorization
+- security
 sources:
-  - source_id: sandhu-rbac-1996
-    section: "Section 2: Base RBAC Model & Role Hierarchies"
-  - source_id: web-scalability-ejsmont
-    section: "Chapter 5: Data Partitioning & Multi-Tenant Isolation"
+- source_id: sandhu-rbac-1996
+  section: 'Section 2: Base RBAC Model & Role Hierarchies'
+- source_id: web-scalability-ejsmont
+  section: 'Chapter 5: Data Partitioning & Multi-Tenant Isolation'
 quiz:
-  - id: rbac-tenant-scope-first
-    question: Why should authorization guards evaluate tenant isolation before checking role permissions or resource locks?
-    expected_answer: Enforcing tenant boundaries first prevents cross-tenant existence leaks and ensures privileged roles in Tenant A never act on Tenant B data.
-    explanation: Returning 404 Not Found for cross-tenant IDs hides whether a resource exists in another organization, whereas returning 403 Forbidden leaks existence across tenants.
-    common_misconception: Checking role == 'admin' globally before verifying actor.tenant_id == resource.tenant_id, which allows Tenant A admins to read or mutate Tenant B records.
-  - id: rbac-deny-by-default
-    question: What should an RBAC policy evaluator do when an unrecognized role or action string is passed at runtime?
-    expected_answer: It must fail closed and deny access with an explicit unauthorized decision rather than falling back to a default permissive branch.
-    explanation: Deny-by-default ensures newly introduced actions or malformed session claims cannot bypass authorization checks before explicit policy rules are added.
-    common_misconception: Using an if/else chain that returns allowed unless a specific blocklist condition matches, which accidentally grants access to new actions.
-  - id: rbac-least-privilege-inheritance
-    question: How should standard members and workspace admins differ when updating or deleting issues created by other users?
-    expected_answer: Regular members should only edit their own unlocked issues, whereas admins may moderate or delete any unlocked or locked issue within their own tenant.
-    explanation: Combining role-based permissions with resource ownership checks enforces least privilege while still allowing tenant administrators to moderate workspace content.
-    common_misconception: Granting every authenticated workspace member full update and delete rights across all issues inside the tenant.
+- id: rbac-tenant-scope-first
+  question: Why should authorization guards evaluate tenant isolation before checking role permissions
+    or resource locks?
+  expected_answer: Enforcing tenant boundaries first prevents cross-tenant existence leaks and ensures
+    privileged roles in Tenant A never act on Tenant B data.
+  explanation: Returning 404 Not Found for cross-tenant IDs hides whether a resource exists in another
+    organization, whereas returning 403 Forbidden leaks existence across tenants.
+  common_misconception: Checking role == 'admin' globally before verifying actor.tenant_id == resource.tenant_id,
+    which allows Tenant A admins to read or mutate Tenant B records.
+- id: rbac-deny-by-default
+  question: What should an RBAC policy evaluator do when an unrecognized role or action string is passed
+    at runtime?
+  expected_answer: It must fail closed and deny access with an explicit unauthorized decision rather than
+    falling back to a default permissive branch.
+  explanation: Deny-by-default ensures newly introduced actions or malformed session claims cannot bypass
+    authorization checks before explicit policy rules are added.
+  common_misconception: Using an if/else chain that returns allowed unless a specific blocklist condition
+    matches, which accidentally grants access to new actions.
+- id: rbac-least-privilege-inheritance
+  question: How should standard members and workspace admins differ when updating or deleting issues created
+    by other users?
+  expected_answer: Regular members should only edit their own unlocked issues, whereas admins may moderate
+    or delete any unlocked or locked issue within their own tenant.
+  explanation: Combining role-based permissions with resource ownership checks enforces least privilege
+    while still allowing tenant administrators to moderate workspace content.
+  common_misconception: Granting every authenticated workspace member full update and delete rights across
+    all issues inside the tenant.

@@ -1,0 +1,37 @@
+id: structured-prompt-json-validator
+track_id: 05-genai-engineering
+title: Structured Prompt & JSON Output Validator
+stage: beginner
+difficulty: foundation
+estimated_hours: 3
+runtime_tier: wasm
+stack:
+  - Python 3.11+
+  - Pydantic v2
+  - JSON
+  - pytest
+builds_on: []
+plain_english_summary: >-
+  Build safe prompt-formatting, JSON repair, and token-budgeting tools that
+  keep untrusted user text separate from rules, fix messy model replies, and
+  stop prompts from overflowing context limits.
+first_pass: >-
+  Build an injection-resistant prompt template renderer, add fenced JSON
+  extraction with Pydantic field-level diagnostics, and finish with a
+  priority-based context window token budgeter.
+final_capstone: >-
+  Deliver a reusable Gen AI reliability starter kit covering delimited prompt
+  rendering, strict extra-forbid JSON validation, and deterministic token
+  budgeting.
+read_and_investigate:
+  - repo: 567-labs/instructor
+    url: https://github.com/567-labs/instructor
+    target_paths:
+      - instructor/process_response.py
+      - instructor/retry.py
+    focus_question: How does instructor convert Pydantic ValidationError details into concise corrective feedback for structured output retries?
+exercises:
+  - 01-prompt-template-renderer
+  - 02-json-fence-repair-validator
+  - 03-token-budget-truncator
+license: CC-BY-4.0

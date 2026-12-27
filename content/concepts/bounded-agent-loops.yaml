@@ -1,34 +1,54 @@
 id: bounded-agent-loops
 title: Bounded Agent State Machines & Loop Termination
 license: CC-BY-4.0
-definition: >-
-  Unbounded while-true agent loops risk runaway token bills and infinite repetition
-  when a model repeatedly calls failing tools. Production agents run as explicit
-  state machines with hard limits on step count, token budget, and repeated identical
-  tool invocations before escalating or halting.
+definition: Unbounded while-true agent loops risk runaway token bills and infinite repetition when a model
+  repeatedly calls failing tools. Production agents run as explicit state machines with hard limits on
+  step count, token budget, and repeated identical tool invocations before escalating or halting.
+layman_steps:
+- title: Give AI agents hard stopping rules
+  explanation: A bounded agent loop runs as a controlled state machine with strict caps on total turns,
+    token spend, and repeated identical tool calls.
+  analogy: Like putting a trip meter and a three-strikes rule on an autonomous errand runner so it stops
+    and asks for help instead of circling the same block all afternoon.
+- title: Why unbounded loops burn budgets
+  explanation: When a model misreads an error message and retries the exact same failing call inside an
+    open while loop, it can waste thousands of tokens in seconds.
+- title: Fingerprint actions and cap every budget
+  explanation: Track step count and token usage on every turn, normalize tool calls to spot consecutive
+    repeats, and return a clear typed stop reason whenever a limit trips.
 tags:
-  - agents
-  - state-machine
-  - reliability
+- agents
+- state-machine
+- reliability
 sources:
-  - source_id: yao-react-2023
-    section: "Section 2: ReAct — Reasoning and Acting Trajectories"
-    url: https://arxiv.org/abs/2210.03629
-  - source_id: ai-engineering-huyen
-    section: "Chapter 6: RAG and Agents — Agent Failure Modes & Control Loops"
+- source_id: yao-react-2023
+  section: 'Section 2: ReAct — Reasoning and Acting Trajectories'
+  url: https://arxiv.org/abs/2210.03629
+- source_id: ai-engineering-huyen
+  section: 'Chapter 6: RAG and Agents — Agent Failure Modes & Control Loops'
 quiz:
-  - id: agent-loop-budgets
-    question: What three resource budgets should every autonomous tool-using agent enforce on every run?
-    expected_answer: Maximum step (turn) count, cumulative token/cost budget, and wall-clock execution deadline, with explicit termination reasons when tripped.
-    explanation: Bounding steps alone is insufficient if a single step returns huge tool payloads; tracking tokens and wall time prevents runaway bills and hangs.
-    common_misconception: Guarding an agent loop solely with max_steps=10 while ignoring cumulative context growth or hanging tool calls.
-  - id: agent-repeat-detection
-    question: Why should an agent state machine detect identical consecutive (tool_name, args) calls?
-    expected_answer: When a model hits an unrecoverable error it often repeats the exact same tool call endlessly unless short-circuited or steered with an error signal.
-    explanation: Fingerprinting recent tool calls lets the controller abort or trigger human-in-the-loop escalation immediately on repetitive stalls.
-    common_misconception: Assuming a model will automatically try a different strategy after seeing the same tool error twice.
-  - id: agent-structured-termination
-    question: Why should an agent runner return a typed termination status (completed, max_steps, budget_exceeded, escalated) instead of raising generic exceptions?
-    expected_answer: Typed termination records preserve partial trajectory logs, tool traces, and token counts for debugging, eval scoring, and graceful fallback UIs.
-    explanation: Eval harnesses and production telemetry rely on structured stop reasons to distinguish task failures from budget caps.
-    common_misconception: Letting step-limit timeouts raise unhandled exceptions that discard the agent's intermediate trace.
+- id: agent-loop-budgets
+  question: What three resource budgets should every autonomous tool-using agent enforce on every run?
+  expected_answer: Maximum step (turn) count, cumulative token/cost budget, and wall-clock execution deadline,
+    with explicit termination reasons when tripped.
+  explanation: Bounding steps alone is insufficient if a single step returns huge tool payloads; tracking
+    tokens and wall time prevents runaway bills and hangs.
+  common_misconception: Guarding an agent loop solely with max_steps=10 while ignoring cumulative context
+    growth or hanging tool calls.
+- id: agent-repeat-detection
+  question: Why should an agent state machine detect identical consecutive (tool_name, args) calls?
+  expected_answer: When a model hits an unrecoverable error it often repeats the exact same tool call
+    endlessly unless short-circuited or steered with an error signal.
+  explanation: Fingerprinting recent tool calls lets the controller abort or trigger human-in-the-loop
+    escalation immediately on repetitive stalls.
+  common_misconception: Assuming a model will automatically try a different strategy after seeing the
+    same tool error twice.
+- id: agent-structured-termination
+  question: Why should an agent runner return a typed termination status (completed, max_steps, budget_exceeded,
+    escalated) instead of raising generic exceptions?
+  expected_answer: Typed termination records preserve partial trajectory logs, tool traces, and token
+    counts for debugging, eval scoring, and graceful fallback UIs.
+  explanation: Eval harnesses and production telemetry rely on structured stop reasons to distinguish
+    task failures from budget caps.
+  common_misconception: Letting step-limit timeouts raise unhandled exceptions that discard the agent's
+    intermediate trace.

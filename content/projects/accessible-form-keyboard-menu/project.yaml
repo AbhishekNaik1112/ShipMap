@@ -1,0 +1,37 @@
+id: accessible-form-keyboard-menu
+track_id: 02-frontend-engineering
+title: Semantic Accessible Form & Keyboard Menu Starter
+stage: beginner
+difficulty: foundation
+estimated_hours: 3
+runtime_tier: wasm
+stack:
+  - TypeScript
+  - Node 22 Test Runner
+  - WCAG 2.2
+  - WAI-ARIA APG
+builds_on: []
+plain_english_summary: >-
+  Build pure TypeScript helpers that make forms explain mistakes clearly to
+  screen readers, let keyboard users operate dropdown menus without a mouse, and
+  catch broken page heading and landmark outlines.
+first_pass: >-
+  Implement an ARIA form validation and error-summary binder, add a WAI-ARIA
+  menu-button keyboard state machine, and finish with a static landmark and
+  heading-hierarchy auditor.
+final_capstone: >-
+  Deliver a zero-dependency Node 22 TypeScript accessibility starter library
+  enforcing WCAG 2.2 form errors, menu-button focus restoration, and landmark
+  structure rules.
+read_and_investigate:
+  - repo: radix-ui/primitives
+    url: https://github.com/radix-ui/primitives
+    target_paths:
+      - packages/react/dropdown-menu/src/dropdown-menu.tsx
+      - packages/react/label/src/label.tsx
+    focus_question: How do headless UI libraries keep aria-expanded, aria-controls, and focus restoration synchronized across keyboard and pointer triggers?
+exercises:
+  - 01-semantic-form-validation-aria
+  - 02-keyboard-disclosure-menu
+  - 03-skip-link-landmark-audit
+license: CC-BY-4.0

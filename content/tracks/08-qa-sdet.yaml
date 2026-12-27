@@ -18,6 +18,7 @@ builds_on_tracks:
   - 02-frontend-engineering
   - 03-backend-engineering
 projects:
+  - risk-based-smoke-test-suite
   - contract-property-e2e-harness
 planned_projects: []
 license: CC-BY-4.0

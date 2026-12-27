@@ -2,27 +2,42 @@ id: grounded-hybrid-rag/02-hybrid-rrf-retriever
 slug: 02-hybrid-rrf-retriever
 title: Dense Cosine Search & Reciprocal Rank Fusion (RRF)
 order: 2
+stage: intermediate
 estimated_minutes: 90
 runtime_tier: local_cli
 concepts:
-  - vector-cosine-similarity
-  - reciprocal-rank-fusion
-  - bm25-lexical-scoring
+- vector-cosine-similarity
+- reciprocal-rank-fusion
+- bm25-lexical-scoring
+layman_steps:
+- title: Combine word matching and meaning matching
+  explanation: Keyword search excels at exact error codes and product names, while vector cosine search
+    catches related ideas phrased with different words.
+  analogy: Like asking both a strict index librarian and a topical research assistant to recommend books,
+    then prioritizing titles both of them put near the top.
+- title: Measure angle instead of raw score scales
+  explanation: Compute cosine similarity between query and passage vectors while guarding safely against
+    zero-length vectors and mismatched dimensions.
+- title: Merge lists by rank position
+  explanation: Use Reciprocal Rank Fusion to combine each passage's rank across both lists so items appearing
+    high in both methods rise cleanly to the top.
 try_first:
-  - Verify cosine_similarity behavior on orthogonal, opposite, and zero-magnitude vectors before integrating into dense retrieval.
-  - Trace how two candidates tie-break under RRF when one ranks [1, 4] and another ranks [4, 1].
+- Verify cosine_similarity behavior on orthogonal, opposite, and zero-magnitude vectors before integrating
+  into dense retrieval.
+- Trace how two candidates tie-break under RRF when one ranks [1, 4] and another ranks [4, 1].
 scope_guardrails:
-  - Implement exact brute-force cosine search over in-memory vectors; do not implement HNSW graphs.
-  - Use a deterministic 1-based ranking fusion with smoothing constant k = 60 by default.
+- Implement exact brute-force cosine search over in-memory vectors; do not implement HNSW graphs.
+- Use a deterministic 1-based ranking fusion with smoothing constant k = 60 by default.
 verification_spec:
   mode: unit_tests
   command: pytest tests/test_hybrid_rrf.py -v
   rubric:
-    - cosine_similarity handles zero vectors cleanly (returns 0.0) and validates matching vector dimensions.
-    - reciprocal_rank_fusion computes exact 1 / (k + rank) sums independent of raw BM25/cosine scales.
-    - Consensus hits across both lexical and dense lists outrank single-list outliers with deterministic tie-breaking.
+  - cosine_similarity handles zero vectors cleanly (returns 0.0) and validates matching vector dimensions.
+  - reciprocal_rank_fusion computes exact 1 / (k + rank) sums independent of raw BM25/cosine scales.
+  - Consensus hits across both lexical and dense lists outrank single-list outliers with deterministic
+    tie-breaking.
 starter_files:
-  - hybrid_rrf.py
+- hybrid_rrf.py
 test_files:
-  - test_hybrid_rrf.py
+- test_hybrid_rrf.py
 license: CC-BY-4.0

@@ -1,34 +1,56 @@
 id: server-sent-events-resumption
 title: Server-Sent Events & Last-Event-ID Stream Resumption
 license: CC-BY-4.0
-definition: >-
-  Server-Sent Events (SSE) push ordered domain updates over a single HTTP response
-  stream using id, event, and data fields. When a client reconnects with a
-  Last-Event-ID header, the server replays only events with strictly higher sequence
-  numbers while the client reconciles or rolls back optimistic local mutations.
+definition: Server-Sent Events (SSE) push ordered domain updates over a single HTTP response stream using
+  id, event, and data fields. When a client reconnects with a Last-Event-ID header, the server replays
+  only events with strictly higher sequence numbers while the client reconciles or rolls back optimistic
+  local mutations.
+layman_steps:
+- title: Push live updates and resume cleanly after drops
+  explanation: Server-Sent Events stream numbered updates over HTTP so a reconnecting browser sends its
+    Last-Event-ID and catches up on only missed events.
+  analogy: Like subscribing to a numbered newsletter where, after a missed mail delivery, you ask the
+    publisher to resend only issues after number forty-two.
+- title: Why unnumbered streams lose or duplicate state
+  explanation: Without monotonic event IDs, reconnecting clients either miss updates sent while offline
+    or apply stale snapshots over newer local changes.
+- title: Replay strictly newer IDs and reconcile mutations
+  explanation: Emit standard id/event/data frames, replay events with sequence strictly greater than Last-Event-ID,
+    ignore out-of-order stale events, and roll back failed optimistic edits.
 tags:
-  - sse
-  - streaming
-  - fullstack
-  - synchronization
+- sse
+- streaming
+- fullstack
+- synchronization
 sources:
-  - source_id: whatwg-sse-spec
-    section: "Section 9.2.6: Interpreting an event stream & Last-Event-ID"
-  - source_id: rfc-9110-http
-    section: "Section 15.3: HTTP Status Codes & Persistent Streams"
+- source_id: whatwg-sse-spec
+  section: 'Section 9.2.6: Interpreting an event stream & Last-Event-ID'
+- source_id: rfc-9110-http
+  section: 'Section 15.3: HTTP Status Codes & Persistent Streams'
 quiz:
-  - id: sse-last-event-id-replay
-    question: How does the SSE Last-Event-ID header prevent missed updates after a transient network disconnect?
-    expected_answer: The browser automatically sends the last received event id on reconnect so the server can replay strictly newer events with sequence numbers greater than Last-Event-ID.
-    explanation: Assigning monotonically increasing numeric sequence IDs to every emitted SSE frame allows deterministic catch-up without duplicating already processed frames.
-    common_misconception: Replaying the entire event log from sequence zero on every reconnect or using >= instead of > which replays the last delivered event twice.
-  - id: sse-optimistic-reconciliation
-    question: How should a client store reconcile an incoming SSE event that confirms a pending optimistic UI mutation?
-    expected_answer: Match the server event's clientMutationId against the pending local mutation, apply the authoritative server state, and clear the optimistic rollback snapshot.
-    explanation: Correlating server confirmations via a unique clientMutationId guarantees the UI transitions cleanly from speculative state to durable server state without flicker.
-    common_misconception: Dropping optimistic mutations blindly whenever any SSE message arrives, which can overwrite newer user edits with stale unrelated updates.
-  - id: sse-monotonic-sequence-dedupe
-    question: What happens if a client receives an out-of-order or duplicate SSE event whose sequence number is less than or equal to lastSeq?
-    expected_answer: The client store must ignore the duplicate or stale frame so older server snapshots never overwrite newer state.
-    explanation: Sequence-number deduplication makes client state updates idempotent across reconnect replays and buffered stream retries.
-    common_misconception: Applying every incoming JSON payload unconditionally to client state without checking whether its sequence ID advances lastSeq.
+- id: sse-last-event-id-replay
+  question: How does the SSE Last-Event-ID header prevent missed updates after a transient network disconnect?
+  expected_answer: The browser automatically sends the last received event id on reconnect so the server
+    can replay strictly newer events with sequence numbers greater than Last-Event-ID.
+  explanation: Assigning monotonically increasing numeric sequence IDs to every emitted SSE frame allows
+    deterministic catch-up without duplicating already processed frames.
+  common_misconception: Replaying the entire event log from sequence zero on every reconnect or using
+    >= instead of > which replays the last delivered event twice.
+- id: sse-optimistic-reconciliation
+  question: How should a client store reconcile an incoming SSE event that confirms a pending optimistic
+    UI mutation?
+  expected_answer: Match the server event's clientMutationId against the pending local mutation, apply
+    the authoritative server state, and clear the optimistic rollback snapshot.
+  explanation: Correlating server confirmations via a unique clientMutationId guarantees the UI transitions
+    cleanly from speculative state to durable server state without flicker.
+  common_misconception: Dropping optimistic mutations blindly whenever any SSE message arrives, which
+    can overwrite newer user edits with stale unrelated updates.
+- id: sse-monotonic-sequence-dedupe
+  question: What happens if a client receives an out-of-order or duplicate SSE event whose sequence number
+    is less than or equal to lastSeq?
+  expected_answer: The client store must ignore the duplicate or stale frame so older server snapshots
+    never overwrite newer state.
+  explanation: Sequence-number deduplication makes client state updates idempotent across reconnect replays
+    and buffered stream retries.
+  common_misconception: Applying every incoming JSON payload unconditionally to client state without checking
+    whether its sequence ID advances lastSeq.

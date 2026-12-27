@@ -1,34 +1,56 @@
 id: property-based-shrinking-invariants
 title: Property-Based Testing & Deterministic Shrinking
 license: CC-BY-4.0
-definition: >-
-  Property-based testing generates hundreds of diverse inputs from a seeded PRNG
-  to verify universal invariants rather than isolated hand-picked examples. When a
-  property fails, a deterministic shrinker iteratively simplifies the counterexample
-  toward a minimal failing case that exposes the root edge case cleanly.
+definition: Property-based testing generates hundreds of diverse inputs from a seeded PRNG to verify universal
+  invariants rather than isolated hand-picked examples. When a property fails, a deterministic shrinker
+  iteratively simplifies the counterexample toward a minimal failing case that exposes the root edge case
+  cleanly.
+layman_steps:
+- title: Test universal rules with hundreds of generated inputs
+  explanation: Property-based testing checks that an invariant always holds across varied seeded inputs,
+    then shrinks any failing input down to the tiniest counterexample.
+  analogy: Like dropping hundreds of differently shaped packages down a sorting chute to find a jam, then
+    trimming the jam-causing box down to see the exact corner that snagged.
+- title: Why hand-picked examples miss edge cases
+  explanation: Developers naturally write tests for cases they already thought of, leaving empty lists,
+    negative numbers, or odd boundary combinations untested.
+- title: Seed random generation and shrink failures
+  explanation: Use an isolated seeded PRNG for repeatability, capture both False returns and raised exceptions,
+    and shrink lists and numbers down toward minimal failing cases.
 tags:
-  - property-testing
-  - shrinking
-  - fuzzing
-  - qa
+- property-testing
+- shrinking
+- fuzzing
+- qa
 sources:
-  - source_id: claessen-quickcheck-2000
-    section: "Section 2-3: Properties, Test Data Generation & Shrinking"
-  - source_id: repo-hypothesis
-    section: "Hypothesis Conjecture Shrinker Design"
+- source_id: claessen-quickcheck-2000
+  section: 'Section 2-3: Properties, Test Data Generation & Shrinking'
+- source_id: repo-hypothesis
+  section: Hypothesis Conjecture Shrinker Design
 quiz:
-  - id: pbt-minimal-counterexample-shrinking
-    question: Why is shrinking essential after a random property generator discovers a failing input?
-    expected_answer: Randomly generated counterexamples often contain irrelevant noise, whereas shrinking isolates the smallest failing list, string, or integer for rapid debugging.
-    explanation: Without shrinking, a 40-element random list failure obscures whether the bug triggers on empty lists, duplicates, or negative values.
-    common_misconception: Printing only the raw first random input that failed and leaving developers to manually bisect huge generated payloads.
-  - id: pbt-seeded-reproducibility
-    question: How do deterministic PRNG seeds prevent property-based test suites from becoming flaky in CI?
-    expected_answer: Using an explicit seed (random.Random(seed)) ensures identical input sequences run across machines and failing seeds can be replayed verbatim.
-    explanation: Seeding isolates randomness per property run so CI failures are 100% reproducible locally without relying on global shared random state.
-    common_misconception: Calling global random.randint without a seeded Random instance, causing intermittent failures that cannot be reproduced after CI logs scroll away.
-  - id: pbt-invariant-vs-example-assertion
-    question: What makes an algebraic invariant (such as round-trip encode/decode or idempotence) stronger than example-based unit assertions?
-    expected_answer: Invariants hold across the entire input domain and uncover boundary combinations like empty strings, zero, or duplicate keys that authors forget to enumerate.
-    explanation: Combining round-trip, monotonicity, or conservation invariants with seeded generation tests thousands of combinations with concise test code.
-    common_misconception: Re-implementing the production algorithm inside the property test oracle instead of asserting general invariants of the output.
+- id: pbt-minimal-counterexample-shrinking
+  question: Why is shrinking essential after a random property generator discovers a failing input?
+  expected_answer: Randomly generated counterexamples often contain irrelevant noise, whereas shrinking
+    isolates the smallest failing list, string, or integer for rapid debugging.
+  explanation: Without shrinking, a 40-element random list failure obscures whether the bug triggers on
+    empty lists, duplicates, or negative values.
+  common_misconception: Printing only the raw first random input that failed and leaving developers to
+    manually bisect huge generated payloads.
+- id: pbt-seeded-reproducibility
+  question: How do deterministic PRNG seeds prevent property-based test suites from becoming flaky in
+    CI?
+  expected_answer: Using an explicit seed (random.Random(seed)) ensures identical input sequences run
+    across machines and failing seeds can be replayed verbatim.
+  explanation: Seeding isolates randomness per property run so CI failures are 100% reproducible locally
+    without relying on global shared random state.
+  common_misconception: Calling global random.randint without a seeded Random instance, causing intermittent
+    failures that cannot be reproduced after CI logs scroll away.
+- id: pbt-invariant-vs-example-assertion
+  question: What makes an algebraic invariant (such as round-trip encode/decode or idempotence) stronger
+    than example-based unit assertions?
+  expected_answer: Invariants hold across the entire input domain and uncover boundary combinations like
+    empty strings, zero, or duplicate keys that authors forget to enumerate.
+  explanation: Combining round-trip, monotonicity, or conservation invariants with seeded generation tests
+    thousands of combinations with concise test code.
+  common_misconception: Re-implementing the production algorithm inside the property test oracle instead
+    of asserting general invariants of the output.

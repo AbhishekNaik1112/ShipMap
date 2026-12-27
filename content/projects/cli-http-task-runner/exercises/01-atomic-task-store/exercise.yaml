@@ -2,27 +2,44 @@ id: cli-http-task-runner/01-atomic-task-store
 slug: 01-atomic-task-store
 title: Atomic JSON Task Store & CLI State Machine
 order: 1
+stage: beginner
 estimated_minutes: 90
 runtime_tier: wasm
 concepts:
-  - atomic-file-writes
-  - cli-argument-parsing
-  - http-idempotency
+- atomic-file-writes
+- cli-argument-parsing
+- http-idempotency
+layman_steps:
+- title: Why saving in place can ruin a file
+  explanation: If you open a file and start overwriting it directly, a sudden crash leaves the file half-written
+    and unreadable.
+  analogy: Like writing a clean copy of a recipe on a fresh index card before swapping it into your recipe
+    box, instead of erasing the old card halfway through.
+- title: Write to a neighbor file and swap
+  explanation: Save the new task list into a temporary file inside the exact same folder, flush it to
+    disk, and swap it over the real file in one instant step.
+- title: Guard valid status moves
+  explanation: Only allow sensible task steps like pending to running or done, and block backwards moves
+    with a clear error before touching the saved file.
 try_first:
-  - Trace what happens if a crash occurs after opening the target JSON file in "w" mode versus writing to a sibling temp file and calling os.replace.
-  - Decide which state transitions should be rejected (for example, moving a completed "done" task back to "pending").
+- Trace what happens if a crash occurs after opening the target JSON file in "w" mode versus writing to
+  a sibling temp file and calling os.replace.
+- Decide which state transitions should be rejected (for example, moving a completed "done" task back
+  to "pending").
 scope_guardrails:
-  - Do not introduce a SQLite database or multi-process file locking daemon in this exercise.
-  - Keep CLI subcommands limited to add, list, and transition with JSON output on stdout.
+- Do not introduce a SQLite database or multi-process file locking daemon in this exercise.
+- Keep CLI subcommands limited to add, list, and transition with JSON output on stdout.
 verification_spec:
   mode: unit_tests
   command: pytest tests/test_task_store.py -v
   rubric:
-    - Atomic save writes via a temporary file in the target directory and leaves zero leftover temp files on success or failure.
-    - Invalid state transitions raise ValueError without mutating the persisted store file.
-    - CLI returns exit code 0 on valid commands and non-zero exit codes on invalid transitions or missing task IDs.
+  - Atomic save writes via a temporary file in the target directory and leaves zero leftover temp files
+    on success or failure.
+  - Invalid state transitions raise ValueError without mutating the persisted store file.
+  - CLI returns exit code 0 on valid commands and non-zero exit codes on invalid transitions or missing
+    task IDs.
 starter_files:
-  - task_store.py
+- task_store.py
 test_files:
-  - test_task_store.py
+- test_task_store.py
 license: CC-BY-4.0

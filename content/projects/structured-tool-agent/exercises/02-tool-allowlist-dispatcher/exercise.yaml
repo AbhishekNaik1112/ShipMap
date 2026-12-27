@@ -2,27 +2,41 @@ id: structured-tool-agent/02-tool-allowlist-dispatcher
 slug: 02-tool-allowlist-dispatcher
 title: Typed Tool Registry & Workspace Security Guardrails
 order: 2
+stage: intermediate
 estimated_minutes: 90
 runtime_tier: local_cli
 concepts:
-  - tool-validation-guardrails
-  - json-schema-structured-output
-  - atomic-file-writes
+- tool-validation-guardrails
+- json-schema-structured-output
+- atomic-file-writes
+layman_steps:
+- title: Only run explicitly approved tools
+  explanation: Letting a model invoke arbitrary functions or guess file paths can delete files or expose
+    secrets outside your project folder.
+  analogy: Like giving an assistant a locked menu of approved office errands where sensitive tasks still
+    require a manager's signature first.
+- title: Trap path-traversal tricks
+  explanation: Resolve every requested file path against the workspace root and block tricks like dot-dot-slash
+    that try to escape into system folders.
+- title: Require approval for side effects
+  explanation: Validate tool arguments against typed schemas before execution and block write or external
+    actions whenever the approval callback says no.
 try_first:
-  - Test path traversal inputs like '../../etc/passwd' and absolute paths against Path.resolve().is_relative_to(workspace_root).
-  - Design a ToolSpec dataclass storing input_model, handler, and requires_approval so policy checks happen before execution.
+- Test path traversal inputs like '../../etc/passwd' and absolute paths against Path.resolve().is_relative_to(workspace_root).
+- Design a ToolSpec dataclass storing input_model, handler, and requires_approval so policy checks happen
+  before execution.
 scope_guardrails:
-  - Support local workspace read/write tools only; do not shell out to bash or arbitrary subprocesses.
-  - Approval policy uses a synchronous boolean callback rather than async webhook notifications.
+- Support local workspace read/write tools only; do not shell out to bash or arbitrary subprocesses.
+- Approval policy uses a synchronous boolean callback rather than async webhook notifications.
 verification_spec:
   mode: unit_tests
   command: pytest tests/test_tool_dispatcher.py -v
   rubric:
-    - Rejects unregistered tool names with UnknownToolError without using getattr or dynamic eval.
-    - Blocks path traversal outside workspace_root using resolved path containment checks.
-    - Blocks side-effecting tools when approval_fn returns False and executes cleanly when approved.
+  - Rejects unregistered tool names with UnknownToolError without using getattr or dynamic eval.
+  - Blocks path traversal outside workspace_root using resolved path containment checks.
+  - Blocks side-effecting tools when approval_fn returns False and executes cleanly when approved.
 starter_files:
-  - tool_dispatcher.py
+- tool_dispatcher.py
 test_files:
-  - test_tool_dispatcher.py
+- test_tool_dispatcher.py
 license: CC-BY-4.0

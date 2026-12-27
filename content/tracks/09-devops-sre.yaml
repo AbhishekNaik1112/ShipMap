@@ -17,6 +17,7 @@ builds_on_tracks:
   - 00-foundation
   - 03-backend-engineering
 projects:
+  - container-health-config-metrics
   - blue-green-slo-pipeline
 planned_projects: []
 license: CC-BY-4.0

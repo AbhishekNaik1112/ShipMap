@@ -1,0 +1,45 @@
+id: golden-dataset-unit-grader/03-eval-run-summary-comparator
+slug: 03-eval-run-summary-comparator
+title: Evaluation Run Comparator & Regression Gate
+order: 3
+stage: beginner
+estimated_minutes: 30
+runtime_tier: wasm
+concepts:
+  - eval-regression-diffing
+  - golden-eval-datasets
+  - deterministic-output-normalization
+layman_steps:
+  - title: Verify both runs tested the exact same cases
+    explanation: >-
+      Before comparing scores, check that neither run has duplicate IDs and that
+      baseline and candidate contain the exact same set of case_id values.
+    analogy: >-
+      Like making sure both runners ran the full 10-kilometer course before comparing
+      finish times—skipping the steep hill invalidates the comparison.
+  - title: Classify every case into regressions, improvements, or unchanged
+    explanation: >-
+      Pair each case_id across both runs and mark pass-to-fail transitions as
+      regressions and fail-to-pass transitions as improvements.
+  - title: Gate releases on zero regressions
+    explanation: >-
+      Compute pass-rate deltas alongside sorted regression lists so CI can block
+      merges whenever a previously passing case breaks.
+try_first:
+  - Check what happens if 2 cases improve and 2 cases regress—the pass-rate delta is `0.0`, yet `regressions` catches the breakage!
+  - Verify that missing or extra `case_id` entries raise `ValueError` with helpful details.
+scope_guardrails:
+  - 'Operate on in-memory lists of result dictionaries (`{"case_id": str, "passed": bool}`); no external database or file I/O required.'
+  - Sort `regressions` and `improvements` lists alphabetically for deterministic CI output.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_run_comparator.py -v
+  rubric:
+    - Rejects empty runs, duplicate `case_id` entries, and mismatched `case_id` sets with `ValueError`.
+    - Computes exact pass rates, `delta_pass_rate`, sorted `regressions`, sorted `improvements`, and unchanged counts.
+    - Enforces `max_regressions` cleanly in `passes_regression_gate`.
+starter_files:
+  - run_comparator.py
+test_files:
+  - test_run_comparator.py
+license: CC-BY-4.0

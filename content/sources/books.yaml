@@ -557,3 +557,81 @@ sources:
       - Stripe Python Contributors
     year: 2025
     url: https://github.com/stripe/stripe-python
+
+  - id: pragmatic-programmer
+    type: book
+    title: "The Pragmatic Programmer: Your Journey To Mastery (20th Anniversary Edition)"
+    authors:
+      - David Thomas
+      - Andrew Hunt
+    year: 2019
+    isbn: "978-0135957059"
+    publisher: Addison-Wesley Professional
+    url: https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/
+
+  - id: rfc-9457-problem-details
+    type: rfc
+    title: "RFC 9457: Problem Details for HTTP APIs"
+    authors:
+      - Mark Nottingham
+      - Erik Wilde
+      - Sanjay Dalal
+    year: 2023
+    url: https://www.rfc-editor.org/rfc/rfc9457
+
+  - id: twelve-factor-app
+    type: official_doc
+    title: The Twelve-Factor App
+    authors:
+      - Adam Wiggins
+    year: 2017
+    url: https://12factor.net/
+
+  - id: mdn-html-forms-guide
+    type: official_doc
+    title: "MDN Web Docs: HTML Forms & Client-Side Form Validation"
+    authors:
+      - Mozilla Contributors
+    year: 2025
+    url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Forms
+
+  - id: wcag-22-spec
+    type: official_doc
+    title: "Web Content Accessibility Guidelines (WCAG) 2.2"
+    authors:
+      - W3C Accessibility Guidelines Working Group
+    year: 2023
+    url: https://www.w3.org/TR/WCAG22/
+
+  - id: owasp-llm-top-10
+    type: official_doc
+    title: OWASP Top 10 for Large Language Model Applications
+    authors:
+      - OWASP Foundation
+    year: 2025
+    url: https://genai.owasp.org/llm-top-10/
+
+  - id: repo-cachetools
+    type: codebase
+    title: tkem/cachetools
+    authors:
+      - Thomas Kemmer
+    year: 2025
+    url: https://github.com/tkem/cachetools
+
+  - id: repo-fastapi
+    type: codebase
+    title: fastapi/fastapi
+    authors:
+      - Sebastián Ramírez
+    year: 2025
+    url: https://github.com/fastapi/fastapi
+
+  - id: repo-tanstack-router
+    type: codebase
+    title: TanStack/router
+    authors:
+      - Tanner Linsley
+      - TanStack Contributors
+    year: 2025
+    url: https://github.com/TanStack/router

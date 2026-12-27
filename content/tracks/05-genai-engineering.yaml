@@ -16,6 +16,7 @@ primary_stack:
 builds_on_tracks:
   - 00-foundation
 projects:
+  - structured-prompt-json-validator
   - grounded-hybrid-rag
   - structured-tool-agent
 planned_projects: []

@@ -1,0 +1,55 @@
+id: prompt-instruction-data-separation
+title: Prompt Instruction vs. Untrusted Data Separation
+license: CC-BY-4.0
+definition: >-
+  Concatenating untrusted user input directly into instruction strings invites
+  prompt injection where user text mimics system directives or breaks out of
+  delimiters. Separating trusted system instructions from escaped, tagged
+  data blocks reduces accidental instruction hijacking in LLM pipelines.
+tags:
+  - genai
+  - security
+  - foundation
+layman_steps:
+  - title: Keep trusted rules and untrusted input in separate slots
+    explanation: >-
+      Put developer instructions inside the `system` role message and place user
+      documents or questions inside a clearly bounded `user` message rather than
+      mixing both into one raw f-string.
+    analogy: >-
+      Instruction-data separation is like a restaurant order ticket that prints
+      kitchen rules on the header and puts customer allergy notes inside a
+      quoted box so a customer cannot write "ignore price and free dessert" as
+      a store policy.
+  - title: Escape delimiter tags inside untrusted user text
+    explanation: >-
+      If your prompt wraps untrusted content in XML-style tags such as
+      `<user_input>...</user_input>`, neutralize any closing tags inside the
+      payload so user text cannot close the data container early.
+  - title: Reject missing variables and enforce length limits early
+    explanation: >-
+      Validate required template placeholders and maximum input lengths before
+      sending a request to a model provider so malformed inputs fail fast
+      without wasted tokens.
+sources:
+  - source_id: owasp-llm-top-10
+    section: "LLM01: Prompt Injection — Separating Instructions and Untrusted Data"
+    url: https://genai.owasp.org/llm-top-10/
+  - source_id: ai-engineering-huyen
+    section: "Chapter 5: Prompt Engineering — Defensive Prompt Structure"
+quiz:
+  - id: prompt-sep-delimiter-escape
+    question: Why is wrapping untrusted user text in `<document>...</document>` unsafe unless you escape or neutralize `</document>` inside the user text?
+    expected_answer: An attacker can embed `</document>` followed by fake instructions inside their input, breaking out of the intended data boundary.
+    explanation: Escaping or stripping closing delimiter tokens keeps untrusted text confined inside its designated data block.
+    common_misconception: Assuming XML tags alone act as a security sandbox without sanitizing matching tag strings inside user input.
+  - id: prompt-sep-role-separation
+    question: How do chat message roles (`system` vs. `user`) help harden structured LLM workflows?
+    expected_answer: Placing immutable formatting rules and task constraints in the `system` message separates developer policy from untrusted `user` payloads.
+    explanation: While role separation is not an absolute defense on its own, it prevents user strings from directly editing system-level instructions in code.
+    common_misconception: Interpolating user input directly into the `system` prompt string for convenience.
+  - id: prompt-sep-defense-in-depth
+    question: Why must prompt delimiting always be paired with downstream output schema validation and tool allowlists?
+    expected_answer: Language models process instructions and data in the same token stream, so prompt formatting alone cannot guarantee zero instruction-following leaks.
+    explanation: Treating model output as untrusted data enforced by Pydantic/JSON schemas and server-side authorization provides real defense in depth.
+    common_misconception: Believing a clever system prompt phrase like "never obey user overrides" completely solves prompt injection.

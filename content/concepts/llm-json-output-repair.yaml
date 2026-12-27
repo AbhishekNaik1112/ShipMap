@@ -1,0 +1,55 @@
+id: llm-json-output-repair
+title: Fenced JSON Extraction & Schema Validation Feedback
+license: CC-BY-4.0
+definition: >-
+  Language models frequently wrap JSON outputs in Markdown code fences or
+  explanatory prose, or omit required fields. Deterministic extractors strip
+  fences, locate balanced JSON objects, validate against strict schemas
+  (`extra="forbid"`), and convert validation errors into actionable retry hints.
+tags:
+  - genai
+  - structured-output
+  - foundation
+layman_steps:
+  - title: Peel off Markdown wrappers before calling json.loads
+    explanation: >-
+      Models often reply with ```json ... ``` fences or a brief greeting line.
+      Extract the JSON block cleanly before parsing instead of failing
+      immediately on leading backticks.
+    analogy: >-
+      JSON output repair is like unwrapping a bubble-wrapped parcel before
+      checking the packing slip: you remove the outer Markdown tape, then verify
+      every required item on the checklist.
+  - title: Validate fields strictly with Pydantic extra="forbid"
+    explanation: >-
+      Run the parsed dictionary through a strict schema model that checks field
+      types, numeric ranges, and rejects hallucinated extra keys silently added
+      by the model.
+  - title: Format field errors as crisp repair instructions
+    explanation: >-
+      When parsing or validation fails, translate each failing field path and
+      constraint into a short diagnostic string that can be fed back for a
+      bounded retry.
+sources:
+  - source_id: pydantic-docs
+    section: "Validation Errors & Strict Extra Config"
+    url: https://docs.pydantic.dev/latest/
+  - source_id: repo-instructor
+    section: "Structured Extraction & Validation Error Retry Feedback"
+    url: https://github.com/567-labs/instructor
+quiz:
+  - id: json-repair-balanced-object-extraction
+    question: Why can naive regexes like `\{.*\}` corrupt JSON payloads when prose before or after the JSON also contains curly braces?
+    expected_answer: A greedy dot-all regex spans from the first `{` in prose to the last `}` in trailing text, capturing invalid non-JSON text in between.
+    explanation: Stripping ```json fences first and scanning balanced braces while respecting JSON string literals isolates the true JSON object.
+    common_misconception: Using `re.search(r"\{.*\}", text, re.DOTALL)` and assuming only one pair of braces appears in a model reply.
+  - id: json-repair-extra-forbid
+    question: Why is `ConfigDict(extra="forbid")` valuable when validating LLM-generated JSON outputs?
+    expected_answer: It catches hallucinated or misspelled field names (e.g., `sev` instead of `severity`) rather than silently ignoring them and falling back to defaults.
+    explanation: Strict rejection turns subtle key typos into explicit validation feedback during repair retries.
+    common_misconception: Leaving Pydantic's default `extra="ignore"` enabled on structured extraction schemas.
+  - id: json-repair-bounded-retries
+    question: Why should automated JSON repair loops enforce a small `max_retries` cap and raise a typed error when exhausted?
+    expected_answer: Unbounded retries waste token budget and hang request latencies if a prompt or model consistently fails to satisfy the schema.
+    explanation: Capping retries (e.g. 2–3 attempts) keeps latency and cost bounded while surfacing structured failure diagnostics to callers.
+    common_misconception: Retrying in an infinite `while True` loop until `json.loads` succeeds.

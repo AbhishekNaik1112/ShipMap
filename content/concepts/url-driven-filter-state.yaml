@@ -1,0 +1,54 @@
+id: url-driven-filter-state
+title: URL-Driven Filter, Search & Sort State Synchronization
+license: CC-BY-4.0
+definition: >-
+  Storing board search queries, status filters, and sort orders in URL query
+  parameters instead of ephemeral React component state makes views shareable,
+  bookmarkable, and back-button safe. Deterministic parsing normalizes invalid
+  values back to safe defaults and omits defaults during serialization.
+tags:
+  - fullstack
+  - routing
+  - foundation
+layman_steps:
+  - title: Keep filter choices in the browser address bar
+    explanation: >-
+      Represent active search text, status tags, and sort order as URL query
+      parameters so refreshing the page or sharing a link preserves the exact
+      filtered board view.
+    analogy: >-
+      URL-driven state is like writing your exact aisle and shelf filters on a
+      shareable library call slip instead of keeping them only in short-term
+      memory.
+  - title: Parse untrusted query strings into safe defaults
+    explanation: >-
+      Because anyone can hand-edit a URL, parse `URLSearchParams` defensively:
+      ignore unknown statuses, trim whitespace, clamp page numbers, and fall back
+      to default sort settings on invalid inputs.
+  - title: Serialize cleanly in deterministic parameter order
+    explanation: >-
+      Omit empty or default parameters when serializing back to a query string
+      and emit keys in a canonical sorted order so equivalent filter states
+      produce identical URLs for caching and testing.
+sources:
+  - source_id: repo-tanstack-router
+    section: "Search Params — Validated URL State & Deterministic Serialization"
+    url: https://github.com/TanStack/router
+  - source_id: rfc-9110-http
+    section: "Section 4.2.3: HTTP URI Query Normalization"
+quiz:
+  - id: url-state-shareable-and-reload-safe
+    question: What UX failure occurs when task board filters live only in `useState` instead of URL search parameters?
+    expected_answer: Reloading the browser, clicking Back from a task detail page, or copying the link to a teammate resets all active filters.
+    explanation: Putting queryable view state in the URL leverages native browser history and makes filtered views reproducible across sessions.
+    common_misconception: Keeping filter state purely in local component state or React context and duplicating it manually into localStorage.
+  - id: url-state-invalid-query-fallback
+    question: How should a URL filter parser handle `?status=bogus&page=-3` edited manually in the address bar?
+    expected_answer: It should validate each field against an allowlist and valid bounds, falling back safely to default status and page >= 1 without throwing.
+    explanation: User-editable URLs are untrusted input; safe normalization prevents runtime crashes when bookmarks become stale or malformed.
+    common_misconception: Passing `searchParams.get("sort")` directly into a database or switch statement assuming only UI dropdown values can appear.
+  - id: url-state-canonical-serialization
+    question: Why should URL serialization omit default values (like `sort=updated_desc` or empty `q=`) and sort multi-value tags deterministically?
+    expected_answer: Canonical serialization keeps URLs clean, avoids spurious history entries on no-op changes, and yields identical cache keys for equivalent queries.
+    explanation: Deterministic query strings prevent redundant data fetches caused solely by parameter ordering differences.
+    common_misconception: Appending every filter field to the query string unconditionally even when set to empty or default values.

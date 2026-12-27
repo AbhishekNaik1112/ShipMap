@@ -2,26 +2,35 @@ id: rate-limiter-circuit-breaker
 track_id: 01-core-sde
 title: Rate Limiter & Circuit Breaker Library
 difficulty: intermediate
+stage: intermediate
 estimated_hours: 8
 runtime_tier: wasm
 stack:
-  - Python 3.11+
-  - Monotonic Clocks
-  - Concurrency Control
-  - pytest
+- Python 3.11+
+- Monotonic Clocks
+- Concurrency Control
+- pytest
 builds_on:
-  - cli-http-task-runner
-first_pass: Implement a deterministic per-key token bucket rate limiter, add an O(1)-memory sliding window counter with stale-key eviction, and finish with an AIMD adaptive concurrency limiter paired with a 3-state circuit breaker.
-final_capstone: Assemble a composable traffic-governance library that sheds bursts accurately, bounds memory under high-cardinality keys, and isolates degraded upstreams using injected monotonic clocks.
+- kv-ttl-cache-store
+- cli-http-task-runner
+plain_english_summary: Build traffic guards that keep one noisy user or slow partner service from overwhelming
+  your app. These tools meter request rates smoothly, shed excess load fairly, and pause calls to struggling
+  dependencies until they recover.
+first_pass: Implement a deterministic per-key token bucket rate limiter, add an O(1)-memory sliding window
+  counter with stale-key eviction, and finish with an AIMD adaptive concurrency limiter paired with a
+  3-state circuit breaker.
+final_capstone: Assemble a composable traffic-governance library that sheds bursts accurately, bounds
+  memory under high-cardinality keys, and isolates degraded upstreams using injected monotonic clocks.
 read_and_investigate:
-  - repo: Netflix/concurrency-limits
-    url: https://github.com/Netflix/concurrency-limits
-    target_paths:
-      - concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/AIMDLimit.java
-      - concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limiter/AbstractLimiter.java
-    focus_question: How does AIMDLimit separate healthy latency probing (additive increase) from overload backoff (multiplicative decrease) while enforcing min/max bounds?
+- repo: Netflix/concurrency-limits
+  url: https://github.com/Netflix/concurrency-limits
+  target_paths:
+  - concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limit/AIMDLimit.java
+  - concurrency-limits-core/src/main/java/com/netflix/concurrency/limits/limiter/AbstractLimiter.java
+  focus_question: How does AIMDLimit separate healthy latency probing (additive increase) from overload
+    backoff (multiplicative decrease) while enforcing min/max bounds?
 exercises:
-  - 01-token-bucket-limiter
-  - 02-sliding-window-counter
-  - 03-adaptive-concurrency-breaker
+- 01-token-bucket-limiter
+- 02-sliding-window-counter
+- 03-adaptive-concurrency-breaker
 license: CC-BY-4.0

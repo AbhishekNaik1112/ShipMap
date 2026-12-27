@@ -1,33 +1,53 @@
 id: aria-combobox-listbox-pattern
 title: ARIA Combobox & Active-Descendant Pattern
 license: CC-BY-4.0
-definition: >-
-  An ARIA combobox pairs a text input with a popup listbox while keeping DOM
-  focus inside the input element. Keyboard navigation (ArrowDown, ArrowUp,
-  Home, End, Enter, Escape) updates aria-activedescendant to announce highlighted
-  enabled options without moving focus away from typing.
+definition: An ARIA combobox pairs a text input with a popup listbox while keeping DOM focus inside the
+  input element. Keyboard navigation (ArrowDown, ArrowUp, Home, End, Enter, Escape) updates aria-activedescendant
+  to announce highlighted enabled options without moving focus away from typing.
+layman_steps:
+- title: Keep typing while browsing suggestions
+  explanation: An ARIA combobox pairs a search box with a drop-down list so users can type continuously
+    while arrowing through matching choices.
+  analogy: Like keeping both hands on your keyboard while moving a spotlight down a printed menu next
+    to your notepad.
+- title: Why moving DOM focus breaks typing
+  explanation: If pressing Down Arrow moves real browser focus out of the text box, the user's next keystroke
+    stops filtering and gets lost or triggers page shortcuts.
+- title: Announce the active item via attribute
+  explanation: Keep real focus inside the text box and point aria-activedescendant at the highlighted
+    enabled option so screen readers announce every arrow move cleanly.
 tags:
-  - accessibility
-  - aria
-  - keyboard-navigation
+- accessibility
+- aria
+- keyboard-navigation
 sources:
-  - source_id: wai-aria-apg
-    section: "Combobox Pattern — Editable Combobox With List Autocomplete"
-  - source_id: wai-aria-12
-    section: "Section 6.6.4: aria-activedescendant & combobox role"
+- source_id: wai-aria-apg
+  section: Combobox Pattern — Editable Combobox With List Autocomplete
+- source_id: wai-aria-12
+  section: 'Section 6.6.4: aria-activedescendant & combobox role'
 quiz:
-  - id: cbx-activedescendant-focus
-    question: Why does an editable ARIA combobox use aria-activedescendant instead of calling .focus() on each listbox option during ArrowDown navigation?
-    expected_answer: Keeping real DOM focus on the input lets the user continue typing or backspacing characters while screen readers still announce the highlighted option.
-    explanation: Moving DOM focus onto option nodes interrupts text entry and causes jarring blur/focus churn on every keystroke.
-    common_misconception: Calling element.focus() on listbox items is the only way screen readers announce keyboard option changes.
-  - id: cbx-skip-disabled
-    question: How should ArrowDown and ArrowUp navigation handle disabled options inside a filtered combobox popup?
-    expected_answer: Navigation must skip disabled options and land on the next enabled option, or remain unchanged if all options are disabled.
-    explanation: Allowing Enter to select a disabled option or trapping arrow traversal on an unselectable item breaks keyboard predictability.
-    common_misconception: Incrementing the active index blindly by +1 and simply ignoring the Enter key when landing on a disabled item.
-  - id: cbx-escape-behavior
-    question: What should pressing Escape do when a combobox popup is open with an active option?
-    expected_answer: Close the popup listbox and clear the active descendant highlight while preserving focus inside the combobox input.
-    explanation: Escape dismisses transient overlays predictably without forcing the user to re-focus the text input.
-    common_misconception: Treating Escape as a blur command that clears the input element's focus immediately.
+- id: cbx-activedescendant-focus
+  question: Why does an editable ARIA combobox use aria-activedescendant instead of calling .focus() on
+    each listbox option during ArrowDown navigation?
+  expected_answer: Keeping real DOM focus on the input lets the user continue typing or backspacing characters
+    while screen readers still announce the highlighted option.
+  explanation: Moving DOM focus onto option nodes interrupts text entry and causes jarring blur/focus
+    churn on every keystroke.
+  common_misconception: Calling element.focus() on listbox items is the only way screen readers announce
+    keyboard option changes.
+- id: cbx-skip-disabled
+  question: How should ArrowDown and ArrowUp navigation handle disabled options inside a filtered combobox
+    popup?
+  expected_answer: Navigation must skip disabled options and land on the next enabled option, or remain
+    unchanged if all options are disabled.
+  explanation: Allowing Enter to select a disabled option or trapping arrow traversal on an unselectable
+    item breaks keyboard predictability.
+  common_misconception: Incrementing the active index blindly by +1 and simply ignoring the Enter key
+    when landing on a disabled item.
+- id: cbx-escape-behavior
+  question: What should pressing Escape do when a combobox popup is open with an active option?
+  expected_answer: Close the popup listbox and clear the active descendant highlight while preserving
+    focus inside the combobox input.
+  explanation: Escape dismisses transient overlays predictably without forcing the user to re-focus the
+    text input.
+  common_misconception: Treating Escape as a blur command that clears the input element's focus immediately.

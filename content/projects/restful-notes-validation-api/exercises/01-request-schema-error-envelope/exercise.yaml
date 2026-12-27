@@ -1,0 +1,47 @@
+id: restful-notes-validation-api/01-request-schema-error-envelope
+slug: 01-request-schema-error-envelope
+title: Strict Payload Validation & RFC 9457 Error Envelopes
+order: 1
+stage: beginner
+estimated_minutes: 30
+runtime_tier: wasm
+concepts:
+  - structured-api-error-envelopes
+  - http-idempotency
+  - json-schema-structured-output
+layman_steps:
+  - title: Wrap every error inside one predictable JSON envelope
+    explanation: >-
+      Build `problem_details()` so every failure—whether missing fields or bad
+      URLs—returns the same `type`, `title`, `status`, `detail`, and `errors`
+      keys.
+    analogy: >-
+      Think of an error envelope like a standard shipping damage report form:
+      every rejection puts the status code and broken fields in the exact same
+      boxes.
+  - title: Collect every field mistake in a single pass
+    explanation: >-
+      Check `title`, `body`, optional `url`, and optional `tags` without stopping
+      at the first mistake so callers can highlight all broken inputs at once.
+  - title: Reject unexpected extra fields cleanly
+    explanation: >-
+      Treat unknown keys in the incoming JSON object as validation errors rather
+      than silently ignoring typos like `titel` or `notes`.
+try_first:
+  - Check what error list is returned when a payload omits `title`, passes an empty `body`, and includes an unknown field `extra_key`.
+  - Verify `tags` normalizes cleanly to `[]` when omitted from a valid payload.
+scope_guardrails:
+  - Python standard library only so tests run directly in Pyodide and local pytest.
+  - Do not leak Python exception class names or tracebacks in `detail`.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_notes_validation.py -v
+  rubric:
+    - Produces RFC 9457 Problem Details payloads with stable type, title, status, detail, and errors list.
+    - Collects all field validation failures (missing/short title, empty body, invalid URL, bad tags, unknown keys) in one 422 response.
+    - Normalizes trimmed strings and defaults omitted tags to an empty list on success.
+starter_files:
+  - notes_validation.py
+test_files:
+  - test_notes_validation.py
+license: CC-BY-4.0

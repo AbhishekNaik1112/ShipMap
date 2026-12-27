@@ -1,34 +1,55 @@
 id: cli-argument-parsing
 title: Deterministic CLI Argument & Exit-Code Contracts
 license: CC-BY-4.0
-definition: >-
-  Command-line tools communicate reliability to scripts and CI pipelines through
-  strictly typed subcommand parsing, explicit exit codes (0 for success, non-zero
-  for usage or runtime failure), and separation of structured stdout data from
-  diagnostic stderr logs.
+definition: Command-line tools communicate reliability to scripts and CI pipelines through strictly typed
+  subcommand parsing, explicit exit codes (0 for success, non-zero for usage or runtime failure), and
+  separation of structured stdout data from diagnostic stderr logs.
+layman_steps:
+- title: Make command-line tools predictable for scripts
+  explanation: Deterministic CLI parsing uses explicit subcommands, typed flags, clear exit codes, and
+    separate streams for machine data versus error messages.
+  analogy: Like an airport kiosk that speaks clean printed boarding passes out of one slot and displays
+    trouble messages on a separate warning screen.
+- title: Why loose flags break automation
+  explanation: If a CLI mixes debug chatter into JSON output or exits with code zero after failing, automated
+    scripts silently swallow errors and parse garbage.
+- title: Separate stdout data, stderr logs, and exit codes
+  explanation: Validate required arguments strictly, write structured output only to stdout, print diagnostics
+    to stderr, and return zero on success or non-zero on error.
 tags:
-  - cli
-  - foundation
-  - contracts
+- cli
+- foundation
+- contracts
 sources:
-  - source_id: python-stdlib-docs
-    section: "argparse — Parser for command-line options, arguments and sub-commands"
-    url: https://docs.python.org/3/library/argparse.html
-  - source_id: cosmic-python
-    section: "Chapter 11: Event-Driven Architecture & Entrypoint Boundaries"
+- source_id: python-stdlib-docs
+  section: argparse — Parser for command-line options, arguments and sub-commands
+  url: https://docs.python.org/3/library/argparse.html
+- source_id: cosmic-python
+  section: 'Chapter 11: Event-Driven Architecture & Entrypoint Boundaries'
 quiz:
-  - id: cli-arg-exit-codes
-    question: Why should a CLI write human-readable progress messages to stderr while reserving stdout for primary command output?
-    expected_answer: Writing diagnostics to stderr keeps stdout clean so downstream Unix pipes and JSON parsers can consume structured output without breakage.
-    explanation: Shell pipelines and automation scripts capture stdout as data; mixing log lines into stdout corrupts JSON or CSV streams and breaks composability.
-    common_misconception: Many developers treat print() to stdout as harmless for status logs until a caller pipes the CLI output into jq or another tool.
-  - id: cli-arg-subcommand-validation
-    question: What exit code convention distinguishes invalid user flags from an unexpected runtime failure in POSIX-style CLIs?
-    expected_answer: Exit code 2 conventionally signals invalid CLI arguments or usage errors, whereas 1 indicates a general execution failure and 0 indicates success.
-    explanation: Standard parsers such as Python argparse automatically exit with status 2 on invalid flags, letting CI scripts differentiate bad invocations from transient runtime errors.
-    common_misconception: Returning exit code 0 while printing an error message to stdout causes CI pipelines to silently treat failed steps as passing.
-  - id: cli-arg-pure-entrypoint
-    question: Why should CLI argument parsing be decoupled from core domain logic inside a separate function?
-    expected_answer: Decoupling allows unit tests to invoke domain functions directly with typed inputs while testing argument parsing separately without spawning subprocesses for every case.
-    explanation: Keeping argparse or click bindings thin at the boundary prevents CLI coupling from leaking into business rules and speeds up automated test suites.
-    common_misconception: Embedding file I/O and business logic directly inside argparse callback handlers makes edge cases hard to unit test deterministically.
+- id: cli-arg-exit-codes
+  question: Why should a CLI write human-readable progress messages to stderr while reserving stdout for
+    primary command output?
+  expected_answer: Writing diagnostics to stderr keeps stdout clean so downstream Unix pipes and JSON
+    parsers can consume structured output without breakage.
+  explanation: Shell pipelines and automation scripts capture stdout as data; mixing log lines into stdout
+    corrupts JSON or CSV streams and breaks composability.
+  common_misconception: Many developers treat print() to stdout as harmless for status logs until a caller
+    pipes the CLI output into jq or another tool.
+- id: cli-arg-subcommand-validation
+  question: What exit code convention distinguishes invalid user flags from an unexpected runtime failure
+    in POSIX-style CLIs?
+  expected_answer: Exit code 2 conventionally signals invalid CLI arguments or usage errors, whereas 1
+    indicates a general execution failure and 0 indicates success.
+  explanation: Standard parsers such as Python argparse automatically exit with status 2 on invalid flags,
+    letting CI scripts differentiate bad invocations from transient runtime errors.
+  common_misconception: Returning exit code 0 while printing an error message to stdout causes CI pipelines
+    to silently treat failed steps as passing.
+- id: cli-arg-pure-entrypoint
+  question: Why should CLI argument parsing be decoupled from core domain logic inside a separate function?
+  expected_answer: Decoupling allows unit tests to invoke domain functions directly with typed inputs
+    while testing argument parsing separately without spawning subprocesses for every case.
+  explanation: Keeping argparse or click bindings thin at the boundary prevents CLI coupling from leaking
+    into business rules and speeds up automated test suites.
+  common_misconception: Embedding file I/O and business logic directly inside argparse callback handlers
+    makes edge cases hard to unit test deterministically.

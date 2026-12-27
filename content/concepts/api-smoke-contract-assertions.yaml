@@ -1,0 +1,50 @@
+id: api-smoke-contract-assertions
+title: API Smoke & Contract Invariant Assertions
+license: CC-BY-4.0
+definition: >-
+  API smoke contract assertions verify that HTTP endpoints return expected
+  status codes, content-type headers, and required JSON payload fields with
+  explicit types before deeper integration tests run. Checking response structure
+  rather than just HTTP 200 catches silent empty lists or broken serialization.
+tags:
+  - qa-sdet
+  - api-testing
+  - foundation
+layman_steps:
+  - title: Check the contents inside the envelope, not just the stamp
+    explanation: >-
+      An endpoint can return HTTP 200 OK while sending an error object, HTML login
+      page, or empty payload. Smoke assertions inspect status, headers, and body
+      fields together.
+    analogy: >-
+      Like opening a delivered package to verify the ordered item is inside and
+      undamaged instead of celebrating solely because the tracking status says Delivered.
+  - title: Verify headers and field types alongside values
+    explanation: >-
+      Confirm Content-Type is application/json, check required keys are present with
+      the right types (distinguishing booleans from integers), and check count bounds.
+  - title: Report every contract violation in one clear pass
+    explanation: >-
+      Collect clear mismatch diagnostics—expected vs. actual status, missing fields,
+      or type mismatches—so a single smoke failure pinpoints the broken endpoint.
+sources:
+  - source_id: rfc-9110-http
+    section: "Section 15: Status Codes & Section 8.3: Content-Type"
+  - source_id: openapi-spec-3-1
+    section: "Response Object & Media Type Schema Expectations"
+quiz:
+  - id: api-smoke-http-200-insufficient
+    question: Why is asserting `response.status_code == 200` insufficient for an API smoke test?
+    expected_answer: A 200 status only confirms transport success; the body could still be HTML, missing required fields, or returning empty error payloads.
+    explanation: Smoke tests must validate status codes, Content-Type headers, and required JSON payload structure and invariants together.
+    common_misconception: Treating HTTP 200 OK as proof that search results, auth checks, or database writes actually succeeded.
+  - id: api-smoke-content-type
+    question: Why do API smoke checkers validate the `Content-Type` header before parsing JSON fields?
+    expected_answer: Misconfigured proxies or auth gates often return HTML error pages with status 200 or 404, which Content-Type inspection catches immediately.
+    explanation: Checking media type (ignoring parameters like `; charset=utf-8`) distinguishes genuine JSON API responses from upstream HTML fallbacks.
+    common_misconception: Calling `json.loads()` blindly without checking response headers or expecting reverse proxies never to return HTML on error.
+  - id: api-smoke-type-validation
+    question: What bug occurs if an assertion checks field presence (`"count" in body`) without checking field value types?
+    expected_answer: "A backend returning `\"count\": \"5\"` as a string or `null` instead of an integer passes key-presence checks and crashes typed clients later."
+    explanation: Asserting expected types alongside key presence catches serialization regressions early in the test pyramid.
+    common_misconception: Relying solely on key existence checks in smoke assertions for dynamically typed JSON payloads.

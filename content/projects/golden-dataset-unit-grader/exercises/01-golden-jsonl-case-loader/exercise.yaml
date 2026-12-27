@@ -1,0 +1,45 @@
+id: golden-dataset-unit-grader/01-golden-jsonl-case-loader
+slug: 01-golden-jsonl-case-loader
+title: Golden JSONL Dataset Loader & Slice Summary
+order: 1
+stage: beginner
+estimated_minutes: 30
+runtime_tier: wasm
+concepts:
+  - golden-eval-datasets
+  - json-schema-structured-output
+  - deterministic-output-normalization
+layman_steps:
+  - title: Read one evaluation case per line with line-number errors
+    explanation: >-
+      Parse JSONL files line by line (skipping blank lines) and include the exact
+      1-based line number in ValueError messages so broken rows are trivial to find.
+    analogy: >-
+      Like checking an answer-key spreadsheet row by row and flagging "Row 14 is
+      missing an answer" instead of just saying "File invalid."
+  - title: Verify required schema fields and allowed grading modes
+    explanation: >-
+      Require non-empty string case_id and category, non-null input and expected
+      values, and mode in ("text", "json") on every loaded record.
+  - title: Block duplicate case IDs and summarize category slices
+    explanation: >-
+      Reject repeated case_id values immediately so later counts and slice summaries
+      by category and mode reflect the true dataset.
+try_first:
+  - Check what happens when a JSONL file contains a blank trailing newline—skip blank lines cleanly without failing.
+  - 'Verify that `expected: false` or `expected: 0` is accepted as a valid non-None expectation!'
+scope_guardrails:
+  - Use Python `json` and `pathlib` from the standard library; do not require third-party schema libraries here.
+  - Reject duplicate `case_id` values across the file rather than silently overwriting earlier entries.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_golden_loader.py -v
+  rubric:
+    - Reports 1-indexed line numbers in `ValueError` for malformed JSON or missing required fields.
+    - Rejects duplicate `case_id` entries and invalid `mode` values.
+    - Produces sorted `by_category` and `by_mode` slice counts in `summarize_dataset`.
+starter_files:
+  - golden_loader.py
+test_files:
+  - test_golden_loader.py
+license: CC-BY-4.0

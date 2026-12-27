@@ -2,27 +2,42 @@ id: contract-property-e2e-harness/03-resilient-network-mock-har
 slug: 03-resilient-network-mock-har
 title: Deterministic HAR Network Mock Router (TypeScript)
 order: 3
+stage: intermediate
 estimated_minutes: 90
 runtime_tier: local_cli
 concepts:
-  - deterministic-har-network-mocking
-  - http-idempotency
-  - test-gated-diff-verification
+- deterministic-har-network-mocking
+- http-idempotency
+- test-gated-diff-verification
+layman_steps:
+- title: Replay saved API traffic in tests
+  explanation: End-to-end tests that call live third-party servers fail randomly whenever Wi-Fi blips
+    or rate limits kick in.
+  analogy: Like training flight crews in a simulator using recorded weather logs so every drill runs identically
+    without waiting on real storms.
+- title: Normalize query order and headers
+  explanation: Sort URL query parameters consistently and strip volatile transport headers so recorded
+    requests match reliably across runs.
+- title: Fail loudly on missing recordings
+  explanation: Play back matching entries in recorded order, allow clean resets between tests, and throw
+    an explicit error if an unrecorded request appears.
 try_first:
-  - Canonicalize query parameter ordering so ?b=2&a=1 matches recorded ?a=1&b=2 unless strictQueryOrder is true.
-  - Ensure sequential matching advances through multiple recorded HAR responses for the same endpoint.
+- Canonicalize query parameter ordering so ?b=2&a=1 matches recorded ?a=1&b=2 unless strictQueryOrder
+  is true.
+- Ensure sequential matching advances through multiple recorded HAR responses for the same endpoint.
 scope_guardrails:
-  - Implement HAR matching and replay over in-memory HarArchive objects without opening sockets.
-  - Use Node 22 erasable TypeScript syntax only (no enum, namespace, or constructor parameter properties).
+- Implement HAR matching and replay over in-memory HarArchive objects without opening sockets.
+- Use Node 22 erasable TypeScript syntax only (no enum, namespace, or constructor parameter properties).
 verification_spec:
   mode: contract_tests
   command: node --test tests/har_mock_router.test.ts
   rubric:
-    - Replays matching HAR responses sequentially in archive order and resets consumption cleanly via reset().
-    - Normalizes response header keys to lowercase and strips volatile hop-by-hop headers (content-length, transfer-encoding, date).
-    - Fails closed by throwing explicit Errors on unmatched or exhausted HAR entries.
+  - Replays matching HAR responses sequentially in archive order and resets consumption cleanly via reset().
+  - Normalizes response header keys to lowercase and strips volatile hop-by-hop headers (content-length,
+    transfer-encoding, date).
+  - Fails closed by throwing explicit Errors on unmatched or exhausted HAR entries.
 starter_files:
-  - har_mock_router.ts
+- har_mock_router.ts
 test_files:
-  - har_mock_router.test.ts
+- har_mock_router.test.ts
 license: CC-BY-4.0

@@ -1,0 +1,55 @@
+id: keyboard-menu-focus-flow
+title: Keyboard Disclosure & Menu Button Focus Flow
+license: CC-BY-4.0
+definition: >-
+  An accessible menu button manages open/closed state, aria-expanded, and
+  keyboard focus transitions predictably: Enter, Space, or ArrowDown opens the
+  menu and focuses the first enabled item, ArrowUp/ArrowDown navigate circularly,
+  and Escape closes the menu and restores focus to the trigger button.
+tags:
+  - accessibility
+  - keyboard-navigation
+  - foundation
+layman_steps:
+  - title: Tell assistive tech whether the menu is open or closed
+    explanation: >-
+      Keep aria-expanded synchronized with the menu's open boolean and link
+      aria-controls to the menu container ID so screen readers announce the
+      button's current state.
+    analogy: >-
+      A keyboard menu button is like a pop-up desk drawer: pulling the handle
+      focuses the first folder inside, arrow keys flip through folders, and
+      pushing Escape shuts the drawer and puts your hand back on the handle.
+  - title: Support ArrowDown, ArrowUp, Home, and End inside the menu
+    explanation: >-
+      Once the menu opens, ArrowDown and ArrowUp step through enabled items
+      (wrapping cleanly at the ends) while skipping disabled options so focus
+      never lands on an unclickable row.
+  - title: Return focus to the trigger button on Escape or selection
+    explanation: >-
+      When the user presses Escape or activates an item, close the menu and
+      set restoreFocusToId back to the trigger button ID so keyboard position
+      in the page is never lost.
+sources:
+  - source_id: wai-aria-apg
+    section: "Menu Button Pattern — Keyboard Interaction & ARIA Roles"
+    url: https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/
+  - source_id: wai-aria-12
+    section: "aria-expanded & menu / menuitem Role Requirements"
+    url: https://www.w3.org/TR/wai-aria-1.2/
+quiz:
+  - id: menu-focus-arrowdown-open-target
+    question: According to the WAI-ARIA APG Menu Button pattern, what should happen when focus is on a closed menu trigger and the user presses ArrowDown or Enter?
+    expected_answer: The menu opens, aria-expanded becomes true, and focus moves immediately to the first enabled menuitem inside the menu.
+    explanation: Moving focus directly into the first enabled item lets keyboard users navigate menu actions immediately without extra Tab presses.
+    common_misconception: Opening the menu visually while leaving focus on the trigger button or focusing a disabled first item.
+  - id: menu-focus-escape-restores-trigger
+    question: What must happen to keyboard focus when a user presses Escape while navigating inside an open menu?
+    expected_answer: The menu must close (aria-expanded becomes false), active item focus clears, and focus must return to the menu trigger button.
+    explanation: Returning focus to the trigger keeps the user oriented in the document rather than dropping focus to document.body.
+    common_misconception: Simply hiding the menu element on Escape without restoring focus to the button that opened it.
+  - id: menu-focus-arrowup-from-trigger
+    question: What item should receive focus if a user presses ArrowUp while focused on a closed menu button?
+    expected_answer: The menu opens and focuses the last enabled menuitem in the menu list.
+    explanation: ArrowUp enters the menu from the bottom edge, mirroring ArrowDown entering from the top edge.
+    common_misconception: Ignoring ArrowUp on closed menu buttons or opening the menu on the first item regardless of arrow direction.

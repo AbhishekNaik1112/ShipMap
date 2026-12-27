@@ -17,6 +17,7 @@ builds_on_tracks:
   - 02-frontend-engineering
   - 03-backend-engineering
 projects:
+  - typed-fullstack-task-board
   - multi-tenant-rbac-tracker
 planned_projects: []
 license: CC-BY-4.0

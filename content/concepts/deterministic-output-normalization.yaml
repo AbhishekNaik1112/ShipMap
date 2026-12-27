@@ -1,0 +1,50 @@
+id: deterministic-output-normalization
+title: Deterministic Output Normalization & Exact Grading
+license: CC-BY-4.0
+definition: >-
+  Deterministic output normalization transforms candidate outputs into a canonical
+  representation—such as trimming trailing whitespace, normalizing line endings,
+  or parsing structured JSON—before comparing against golden expectations. Explicit
+  normalization prevents false failures from formatting noise while catching real semantic errors.
+tags:
+  - benchmarks
+  - grading
+  - foundation
+layman_steps:
+  - title: Ignore harmless wrapping, check the real answer
+    explanation: >-
+      Two outputs can mean the exact same thing even if one has an extra newline at
+      the end or writes JSON keys in a different order. Normalization cleans away
+      harmless formatting differences before grading.
+    analogy: >-
+      Like grading a math quiz where "42" and " 42 " are both right, while "43" is
+      wrong—you strip the stray spaces around the pencil mark without changing the number.
+  - title: Normalize text and structured JSON separately
+    explanation: >-
+      For plain text, normalize CRLF line endings and outer whitespace; for JSON
+      outputs, parse the payload and compare parsed data structures rather than raw strings.
+  - title: Return structured failure reasons, not just booleans
+    explanation: >-
+      Record why a case failed—such as invalid JSON, missing expected key, or value
+      mismatch—so engineers can diagnose failure patterns quickly.
+sources:
+  - source_id: ai-engineering-huyen
+    section: "Chapter 3: Evaluation Methodology — Exact Evaluation & Functional Correctness"
+  - source_id: rfc-8259-json
+    section: "Section 4: Objects — Unordered Member Collections"
+quiz:
+  - id: norm-json-vs-string
+    question: Why should JSON outputs be parsed and compared structurally rather than compared as raw strings?
+    expected_answer: JSON objects are unordered key-value collections with insignificant whitespace, so semantically identical JSON payloads often differ as raw text.
+    explanation: Comparing parsed Python dicts/lists ignores key ordering and indentation differences while preserving exact types and values.
+    common_misconception: String-comparing serialized JSON directly or assuming json.dumps output is always formatted identically across producers.
+  - id: norm-bool-int-pitfall
+    question: In Python exact-match graders, why is `True == 1` dangerous when comparing parsed JSON values?
+    expected_answer: Python treats bool as a subclass of int, so `True == 1` and `False == 0` evaluate to True unless types are checked explicitly.
+    explanation: If a golden output expects integer 1 and the candidate emits boolean true, naive `==` passes a schema-breaking type mismatch.
+    common_misconception: Assuming Python's `==` operator distinguishes JSON booleans from integers automatically.
+  - id: norm-structured-reasons
+    question: Why should a unit grader return a failure category alongside passed=False?
+    expected_answer: Structured failure reasons separate formatting/parse errors from semantic value mismatches during benchmark debugging.
+    explanation: Knowing whether 30% of failures are JSON parse errors versus wrong field values points immediately to the right fix.
+    common_misconception: Returning only True or False from a grader without capturing expected vs. actual diagnostics.

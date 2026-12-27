@@ -1,33 +1,53 @@
 id: transactional-outbox-pattern
 title: Transactional Outbox & Relay Worker Pattern
 license: CC-BY-4.0
-definition: >-
-  The transactional outbox pattern guarantees reliable event publishing alongside
-  database writes by inserting both the domain row and an outbox event row in
-  the same local ACID transaction. An asynchronous relay worker polls pending
-  events, dispatches them with retries and backoff, and marks them delivered.
+definition: The transactional outbox pattern guarantees reliable event publishing alongside database writes
+  by inserting both the domain row and an outbox event row in the same local ACID transaction. An asynchronous
+  relay worker polls pending events, dispatches them with retries and backoff, and marks them delivered.
+layman_steps:
+- title: Save business records and outgoing events together
+  explanation: The transactional outbox writes the domain row and an outgoing event row inside one database
+    transaction, letting a background worker deliver the event reliably.
+  analogy: Like filing a customer invoice and dropping the confirmation postcard into your office outbox
+    tray in the exact same motion before leaving the desk.
+- title: Why publishing after commit loses messages
+  explanation: If you save a payment to the database and crash right before calling your message queue,
+    downstream billing and email services never hear the payment happened.
+- title: Relay in order with retries and dead-letter parking
+  explanation: Have a worker claim due outbox rows in FIFO order, mark successful deliveries, back off
+    exponentially on transient errors, and park poisoned events after max attempts.
 tags:
-  - backend
-  - distributed-systems
-  - messaging
+- backend
+- distributed-systems
+- messaging
 sources:
-  - source_id: microservices-patterns-richardson
-    section: "Chapter 3: Interprocess Communication — Transactional Outbox Pattern"
-  - source_id: ddia-kleppmann
-    section: "Chapter 7: Transactions — Atomicity & Outbox Coordination"
+- source_id: microservices-patterns-richardson
+  section: 'Chapter 3: Interprocess Communication — Transactional Outbox Pattern'
+- source_id: ddia-kleppmann
+  section: 'Chapter 7: Transactions — Atomicity & Outbox Coordination'
 quiz:
-  - id: obx-dual-write-problem
-    question: What dual-write failure mode does the transactional outbox pattern eliminate?
-    expected_answer: It prevents states where a database commit succeeds but publishing to a message broker fails, or a broker message publishes before the DB rolls back.
-    explanation: Storing the outbox row inside the same relational transaction ensures either both the domain change and event exist, or neither does.
-    common_misconception: Publishing an HTTP webhook or Kafka event inside the request handler right after db.commit() is atomic enough for payments.
-  - id: obx-at-least-once-delivery
-    question: Why can an outbox relay worker deliver the same outbox event more than once, and how do consumers handle it?
-    expected_answer: If the worker crashes after sending the webhook but before marking the outbox row delivered, it will retry on restart, requiring idempotent consumers.
-    explanation: Outbox relay provides at-least-once delivery guarantees, so downstream consumers deduplicate using the stable event ID.
-    common_misconception: Assuming transactional outbox guarantees strict exactly-once network delivery without consumer deduplication.
-  - id: obx-poison-pill-dlq
-    question: Why must an outbox relay enforce a max_attempts threshold and dead-letter terminal state?
-    expected_answer: Without a retry cap, a single permanently failing event blocks or starves healthy outbox events in an infinite retry loop.
-    explanation: Moving exhausted events to dead_letter after bounded exponential backoff preserves queue throughput and surfaces alerts for operators.
-    common_misconception: Retrying failed outbox deliveries forever with no max_attempts limit or dead-letter transition.
+- id: obx-dual-write-problem
+  question: What dual-write failure mode does the transactional outbox pattern eliminate?
+  expected_answer: It prevents states where a database commit succeeds but publishing to a message broker
+    fails, or a broker message publishes before the DB rolls back.
+  explanation: Storing the outbox row inside the same relational transaction ensures either both the domain
+    change and event exist, or neither does.
+  common_misconception: Publishing an HTTP webhook or Kafka event inside the request handler right after
+    db.commit() is atomic enough for payments.
+- id: obx-at-least-once-delivery
+  question: Why can an outbox relay worker deliver the same outbox event more than once, and how do consumers
+    handle it?
+  expected_answer: If the worker crashes after sending the webhook but before marking the outbox row delivered,
+    it will retry on restart, requiring idempotent consumers.
+  explanation: Outbox relay provides at-least-once delivery guarantees, so downstream consumers deduplicate
+    using the stable event ID.
+  common_misconception: Assuming transactional outbox guarantees strict exactly-once network delivery
+    without consumer deduplication.
+- id: obx-poison-pill-dlq
+  question: Why must an outbox relay enforce a max_attempts threshold and dead-letter terminal state?
+  expected_answer: Without a retry cap, a single permanently failing event blocks or starves healthy outbox
+    events in an infinite retry loop.
+  explanation: Moving exhausted events to dead_letter after bounded exponential backoff preserves queue
+    throughput and surfaces alerts for operators.
+  common_misconception: Retrying failed outbox deliveries forever with no max_attempts limit or dead-letter
+    transition.

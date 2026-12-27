@@ -1,0 +1,45 @@
+id: container-health-config-metrics/01-twelve-factor-env-validator
+slug: 01-twelve-factor-env-validator
+title: Twelve-Factor Environment Validator & Secret Redactor
+order: 1
+stage: beginner
+estimated_minutes: 30
+runtime_tier: wasm
+concepts:
+  - twelve-factor-env-config
+  - liveness-vs-readiness-probes
+  - structured-json-logging-metrics
+layman_steps:
+  - title: Check every environment setting before starting the server
+    explanation: >-
+      Validate required variables like SERVICE_NAME, PORT, DATABASE_URL, and
+      API_SECRET upfront so a misconfigured container exits immediately with a clear message.
+    analogy: >-
+      Like a pilot checking fuel gauges and radio frequencies at the gate instead
+      of discovering a missing switch mid-flight.
+  - title: Parse boolean flags explicitly instead of trusting truthiness
+    explanation: >-
+      In Python, bool("false") is True! Accept only explicit true/false strings so
+      typos like "maybe" fail startup loudly instead of toggling production flags.
+  - title: Redact secret values and URL passwords before logging
+    explanation: >-
+      Replace API_SECRET and any password inside DATABASE_URL with [REDACTED] when
+      printing startup diagnostics so logs never leak credentials.
+try_first:
+  - Test `urllib.parse.urlparse("postgresql://app:s3cr3t@db:5432/prod")` and see how `parsed.password` exposes the embedded credential that must be redacted.
+  - Verify `ENABLE_METRICS="false"` parses to Python `False` and `ENABLE_METRICS="maybe"` raises `ValueError`.
+scope_guardrails:
+  - 'Accept an injected `environ: Mapping[str, str]` dictionary so unit tests stay isolated from `os.environ`.'
+  - Use Python standard library `urllib.parse` only.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_env_config.py -v
+  rubric:
+    - Validates `SERVICE_NAME`, `PORT` (`1..65535`), `DATABASE_URL` scheme, `LOG_LEVEL`, strict `ENABLE_METRICS` booleans, and `API_SECRET` length.
+    - Reports all missing or invalid variable names in `ValueError`.
+    - Redacts sensitive keys and URL userinfo passwords cleanly in `redact_config_for_logs`.
+starter_files:
+  - env_config.py
+test_files:
+  - test_env_config.py
+license: CC-BY-4.0

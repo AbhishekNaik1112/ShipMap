@@ -1,0 +1,47 @@
+id: kv-ttl-cache-store/03-cache-stats-snapshot-flush
+slug: 03-cache-stats-snapshot-flush
+title: Cache Hit/Miss Telemetry & Atomic Snapshot Persistence
+order: 3
+stage: beginner
+estimated_minutes: 35
+runtime_tier: wasm
+concepts:
+  - cache-hit-miss-metrics
+  - ttl-cache-expiration
+  - lru-cache-eviction
+  - atomic-file-writes
+layman_steps:
+  - title: Record hits, misses, expirations, and evictions accurately
+    explanation: >-
+      Keep dedicated integer counters so every `get()` and capacity eviction
+      updates telemetry consistently without affecting cache behavior.
+    analogy: >-
+      Telemetry counters work like turnstile clickers at a museum entrance: you
+      count total visitors, turned-away expired passes, and full-room swaps.
+  - title: Compute hit_ratio safely even at zero lookups
+    explanation: >-
+      Return `0.0` when `hits + misses == 0` so startup health checks never fail
+      with `ZeroDivisionError`, and round ratios cleanly to 4 decimal places.
+  - title: Export remaining TTLs atomically via a sibling temp file
+    explanation: >-
+      Write live entries with `remaining_ttl = expires_at - now` to a sibling
+      temporary file in `path.parent`, flush it, and swap it into place with
+      `os.replace` so partial snapshots never survive crashes.
+try_first:
+  - Verify that a lookup on an expired key increments BOTH `misses` and `expirations`.
+  - Check that `export_snapshot` skips expired keys and leaves zero temporary files behind if `os.replace` fails.
+scope_guardrails:
+  - 'Only export JSON-serializable values; keep snapshot schema at `schema_version: 1`.'
+  - Create temporary files inside `path.parent` (never system `/tmp`) so `os.replace` stays atomic.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_cache_telemetry.py -v
+  rubric:
+    - Stats accurately count hits, misses, expirations, evictions, live size, and hit_ratio.
+    - export_snapshot writes live entries with remaining_ttl atomically via os.replace and cleans up temp files on error.
+    - load_snapshot restores live entries into a fresh cache while skipping non-positive remaining_ttl records.
+starter_files:
+  - cache_telemetry.py
+test_files:
+  - test_cache_telemetry.py
+license: CC-BY-4.0

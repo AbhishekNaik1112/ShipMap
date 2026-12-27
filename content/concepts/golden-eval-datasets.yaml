@@ -1,0 +1,50 @@
+id: golden-eval-datasets
+title: Golden Evaluation Datasets & Canonical JSONL Schemas
+license: CC-BY-4.0
+definition: >-
+  A golden evaluation dataset is a version-controlled collection of representative
+  inputs, edge cases, and expected outputs stored in a line-delimited schema
+  such as JSONL. Validating unique case IDs, required fields, and difficulty tags
+  ensures benchmark comparisons stay consistent across model and code revisions.
+tags:
+  - benchmarks
+  - evaluation
+  - foundation
+layman_steps:
+  - title: Keep a locked answer key for every change
+    explanation: >-
+      Instead of testing a new prompt or function on two ad-hoc examples you just
+      typed, save a fixed file of real cases with their expected answers so every
+      run faces the exact same exam.
+    analogy: >-
+      Like a standardized driving test course with fixed cones and signs—you cannot
+      tell if a driver improved if you move the cones every week.
+  - title: Store one self-contained case per JSONL line
+    explanation: >-
+      JSON Lines lets you stream, diff in git, and validate each test case
+      independently with line numbers pointing directly to any malformed entry.
+  - title: Guard against duplicate IDs and missing rubrics
+    explanation: >-
+      Validate on load that every case has a unique ID, non-empty input, and clear
+      expected output so silent overwrites never skew aggregate pass rates.
+sources:
+  - source_id: ai-engineering-huyen
+    section: "Chapter 4: Evaluate AI Systems — Designing Evaluation Datasets"
+  - source_id: designing-ml-systems
+    section: "Chapter 6: Model Development and Offline Evaluation — Baselines & Sliced Evaluation"
+quiz:
+  - id: golden-dataset-unique-ids
+    question: Why must a golden JSONL dataset loader reject duplicate case IDs on load?
+    expected_answer: Duplicate IDs cause dictionary-keyed graders or comparators to silently overwrite earlier cases and distort total counts and pass rates.
+    explanation: Failing fast on duplicate case_id values guarantees that every case in the dataset contributes exactly once to metrics and regression diffs.
+    common_misconception: Letting the last duplicate line overwrite earlier entries so the loader never raises an error.
+  - id: golden-dataset-jsonl-format
+    question: What practical advantage does JSONL have over a single giant JSON array for golden evaluation datasets?
+    expected_answer: JSONL supports clean line-by-line git diffs, line-numbered validation errors, and streaming loads without rewriting the entire file wrapper.
+    explanation: Appending or reviewing a single test case touches only one line in JSONL, making human curation and code review straightforward.
+    common_misconception: Thinking JSONL is slower or harder to validate than nested multi-megabyte JSON arrays.
+  - id: golden-dataset-slicing
+    question: Why do golden datasets include category or difficulty metadata tags on each case?
+    expected_answer: Metadata tags enable sliced evaluation so teams spot regressions on critical edge cases even when overall accuracy looks flat.
+    explanation: A model or parser can gain 5% on easy inputs while failing 40% of edge cases, which aggregate averages hide without slice tags.
+    common_misconception: Evaluating only a single overall pass percentage across all test cases without categorizing failure modes.

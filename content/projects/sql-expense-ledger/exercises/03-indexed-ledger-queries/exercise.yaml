@@ -2,27 +2,43 @@ id: sql-expense-ledger/03-indexed-ledger-queries
 slug: 03-indexed-ledger-queries
 title: Composite Indexes, Atomic Transfers & EXPLAIN Audits
 order: 3
+stage: beginner
 estimated_minutes: 90
 runtime_tier: wasm
 concepts:
-  - sql-indexing-btree
-  - sql-transactions-acid
-  - relational-normalization
+- sql-indexing-btree
+- sql-transactions-acid
+- relational-normalization
+layman_steps:
+- title: Speed up lookups with a sorted index
+  explanation: Without an index, finding one account's recent expenses forces the database to read every
+    row in the table one by one.
+  analogy: Like jumping straight to a name in a phone book sorted by last name and first name instead
+    of reading every page from start to finish.
+- title: Verify the search plan
+  explanation: Ask SQLite to explain its query plan and confirm it uses your account-and-date index rather
+    than scanning the full entries table.
+- title: Move money in one indivisible step
+  explanation: Wrap subtracting from one account and adding to another inside a single transaction so
+    a balance check failure rolls back everything cleanly.
 try_first:
-  - Inspect EXPLAIN QUERY PLAN for WHERE account_id = ? AND occurred_at BETWEEN ? AND ? before and after adding a composite index.
-  - Design transfer_funds so debiting source and crediting target execute atomically inside BEGIN IMMEDIATE with zero overdrafts.
+- Inspect EXPLAIN QUERY PLAN for WHERE account_id = ? AND occurred_at BETWEEN ? AND ? before and after
+  adding a composite index.
+- Design transfer_funds so debiting source and crediting target execute atomically inside BEGIN IMMEDIATE
+  with zero overdrafts.
 scope_guardrails:
-  - Use SQLite B-tree indexes only; do not add full-text FTS5 or triggers.
-  - Keep balance computation derived from ledger entries or checked atomically inside the transfer transaction.
+- Use SQLite B-tree indexes only; do not add full-text FTS5 or triggers.
+- Keep balance computation derived from ledger entries or checked atomically inside the transfer transaction.
 verification_spec:
   mode: unit_tests
   command: pytest tests/test_ledger_queries.py -v
   rubric:
-    - EXPLAIN QUERY PLAN for account date-range queries uses the composite index (zero SCAN entries table).
-    - transfer_funds rolls back both debit and credit rows if any constraint or insufficient-balance check fails.
-    - Insufficient balance raises InsufficientFundsError leaving source and target balances unchanged.
+  - EXPLAIN QUERY PLAN for account date-range queries uses the composite index (zero SCAN entries table).
+  - transfer_funds rolls back both debit and credit rows if any constraint or insufficient-balance check
+    fails.
+  - Insufficient balance raises InsufficientFundsError leaving source and target balances unchanged.
 starter_files:
-  - ledger_queries.py
+- ledger_queries.py
 test_files:
-  - test_ledger_queries.py
+- test_ledger_queries.py
 license: CC-BY-4.0

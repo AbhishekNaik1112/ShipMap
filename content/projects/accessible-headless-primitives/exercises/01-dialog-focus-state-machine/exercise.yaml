@@ -2,27 +2,44 @@ id: accessible-headless-primitives/01-dialog-focus-state-machine
 slug: 01-dialog-focus-state-machine
 title: Modal Dialog Focus Trap & Restoration State Machine
 order: 1
+stage: intermediate
 estimated_minutes: 90
 runtime_tier: wasm
 concepts:
-  - aria-focus-trap-dialogs
-  - roving-tabindex-keyboard-nav
-  - aria-combobox-listbox-pattern
+- aria-focus-trap-dialogs
+- roving-tabindex-keyboard-nav
+- aria-combobox-listbox-pattern
+layman_steps:
+- title: Keep keyboard focus inside the pop-up
+  explanation: When a modal opens, pressing Tab should cycle only through buttons inside the dialog instead
+    of wandering onto hidden page links behind it.
+  analogy: Like putting a gentle guardrail around a room while a meeting is in progress so nobody accidentally
+    walks out into the hallway mid-sentence.
+- title: Remember where the user started
+  explanation: Save the ID of the button that opened the dialog and hide background elements from screen
+    readers while the modal stays open.
+- title: Put focus right back on close
+  explanation: When the user presses Escape or closes the dialog, turn background visibility back on and
+    return keyboard focus to the original trigger button.
 try_first:
-  - Trace what happens when a user presses Shift+Tab on the first focusable button inside an open modal.
-  - Check what activeFocusId should become if a modal opens with zero focusable child elements.
+- Trace what happens when a user presses Shift+Tab on the first focusable button inside an open modal.
+- Check what activeFocusId should become if a modal opens with zero focusable child elements.
 scope_guardrails:
-  - Keep the state machine pure TypeScript with zero DOM globals (window, document) so tests run directly in Node 22.
-  - Use erasable TypeScript syntax only (no enum, namespace, or constructor parameter properties).
+- Keep the state machine pure TypeScript with zero DOM globals (window, document) so tests run directly
+  in Node 22.
+- Use erasable TypeScript syntax only (no enum, namespace, or constructor parameter properties).
 verification_spec:
   mode: unit_tests
   command: node --test tests/dialog_machine.test.ts
   rubric:
-    - Opening records triggerId and focuses initialFocusId (if valid) or the first focusable element or dialogId fallback.
-    - Tab and Shift+Tab wrap circularly within focusableIds while open and stay on dialogId when focusableIds is empty.
-    - Closing via Escape (when closeOnEscape is true) or CLOSE restores focus to triggerId and sets backgroundAriaHidden to false.
+  - Opening records triggerId and focuses initialFocusId (if valid) or the first focusable element or
+    dialogId fallback.
+  - Tab and Shift+Tab wrap circularly within focusableIds while open and stay on dialogId when focusableIds
+    is empty.
+  - Closing via Escape (when closeOnEscape is true) or CLOSE restores focus to triggerId and sets backgroundAriaHidden
+    to false.
 starter_files:
-  - dialog_machine.ts
+- dialog_machine.ts
 test_files:
-  - dialog_machine.test.ts
+- dialog_machine.test.ts
 license: CC-BY-4.0

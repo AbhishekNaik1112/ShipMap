@@ -1,0 +1,45 @@
+id: spec-repo-context-checklist/03-unified-diff-scope-checker
+slug: 03-unified-diff-scope-checker
+title: Unified Diff Parser & Scope Boundary Checker
+order: 3
+stage: beginner
+estimated_minutes: 35
+runtime_tier: wasm
+concepts:
+  - diff-scope-boundary-checking
+  - spec-first-acceptance-criteria
+  - test-gated-diff-verification
+layman_steps:
+  - title: Read every file header in the unified diff
+    explanation: >-
+      Scan lines beginning with '--- ', '+++ ', 'rename from ', and 'rename to ' to
+      discover every path a patch creates, edits, renames, or deletes.
+    analogy: >-
+      Like reading every address label on a stack of envelopes before mailing them,
+      rather than trusting a handwritten note on top of the stack.
+  - title: Detect deletions, additions, and renames accurately
+    explanation: >-
+      Strip git's a/ and b/ prefixes and treat /dev/null as no file on that side so
+      deleting or renaming a protected file never slips past the boundary check.
+  - title: Block out-of-scope and protected-file edits
+    explanation: >-
+      Check all touched paths against allowed_patterns and protected_patterns,
+      failing closed with exact lists of offending files when anything crosses the line.
+try_first:
+  - Trace what `--- a/tests/test_app.py` followed by `+++ /dev/null` represents (a file deletion!) and make sure `tests/test_app.py` is still flagged as touched.
+  - Check what happens if a diff header contains `..` path traversal segments—reject malformed or unsafe paths with `ValueError`.
+scope_guardrails:
+  - Parse standard git unified diff text purely in Python; do not invoke `git apply` or subprocesses.
+  - Fail closed on empty diffs or unsafe path traversal segments.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_diff_scope.py -v
+  rubric:
+    - Extracts added, modified, deleted, and renamed file paths accurately from unified diffs.
+    - Rejects empty diffs and `..` path traversal headers with `ValueError`.
+    - Flags both `out_of_scope_paths` and `protected_violations` cleanly.
+starter_files:
+  - diff_scope.py
+test_files:
+  - test_diff_scope.py
+license: CC-BY-4.0

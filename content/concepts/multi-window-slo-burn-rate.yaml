@@ -1,34 +1,56 @@
 id: multi-window-slo-burn-rate
 title: SLO Error Budgets & Multi-Window Burn-Rate Alerting
 license: CC-BY-4.0
-definition: >-
-  An SLO error budget is (1 - SLO target) of total requests allowed to fail within
-  a compliance window. Multi-window burn-rate alerting pairs a long window with a
-  short confirmation window (such as 1h and 5m at 14.4x burn rate) so pages fire
-  rapidly on genuine incidents and auto-resolve quickly once recovery begins.
+definition: An SLO error budget is (1 - SLO target) of total requests allowed to fail within a compliance
+  window. Multi-window burn-rate alerting pairs a long window with a short confirmation window (such as
+  1h and 5m at 14.4x burn rate) so pages fire rapidly on genuine incidents and auto-resolve quickly once
+  recovery begins.
+layman_steps:
+- title: Alert on how fast errors eat your reliability budget
+  explanation: SLO burn-rate alerting measures how rapidly current failures consume your monthly error
+    allowance and confirms spikes across both long and short windows.
+  analogy: Like a smart home water sensor that rings an alarm if a pipe has been gushing both over the
+    past hour and in the last five minutes.
+- title: Why static error thresholds either spam or miss
+  explanation: Single short windows page engineers for brief harmless blips and fail to clear cleanly,
+    while tiny error-rate spikes can quietly drain a tight budget overnight.
+- title: Pair a long window with a short confirmation window
+  explanation: Compute burn rate relative to (1 - SLO target), fire only when both long and short windows
+    exceed the threshold, and freeze deploys if the budget hits zero.
 tags:
-  - slo
-  - observability
-  - alerting
-  - sre
+- slo
+- observability
+- alerting
+- sre
 sources:
-  - source_id: sre-workbook-google
-    section: "Chapter 5: Alerting on SLOs — Multiwindow, Multi-Burn-Rate Alerts"
-  - source_id: prometheus-alerting-docs
-    section: "Alerting Rules & Recording Expressions"
+- source_id: sre-workbook-google
+  section: 'Chapter 5: Alerting on SLOs — Multiwindow, Multi-Burn-Rate Alerts'
+- source_id: prometheus-alerting-docs
+  section: Alerting Rules & Recording Expressions
 quiz:
-  - id: slo-burn-rate-definition
-    question: What does a burn rate of 14.4 mean for a service with a 99.9% (0.999) 30-day availability SLO?
-    expected_answer: The service is consuming its 30-day error budget 14.4 times faster than sustainable, meaning a 1.44% error rate will exhaust 2% of the monthly budget in 1 hour.
-    explanation: Burn rate equals observed error_rate divided by allowed error_budget (1 - slo_target), normalizing alerts across different SLO tiers.
-    common_misconception: Alerting on raw error counts without dividing by total request volume and the service's error budget.
-  - id: slo-multi-window-short-long-pair
-    question: Why does Google SRE recommend requiring both a long window and a short window to exceed the burn-rate threshold before paging?
-    expected_answer: The long window filters out brief 10-second blips, while the short window prevents stale alerts from lingering hours after an outage has already been fixed.
-    explanation: Logical AND between long_burn >= threshold and short_burn >= threshold achieves high precision and fast alert reset time.
-    common_misconception: Alerting solely on a 1-hour average burn rate, which continues paging engineers for up to 50 minutes after a fix is deployed.
-  - id: slo-error-budget-freeze-policy
-    question: How should release teams respond when remaining error budget drops to zero or below?
-    expected_answer: Freeze non-critical feature launches and prioritize reliability, rollback, or mitigation work until the error budget recovers.
-    explanation: Tying deployment velocity to quantitative error budgets aligns product and SRE teams without subjective arguments over uptime.
-    common_misconception: Treating SLO error budgets as passive dashboard metrics with no operational consequence when exhausted.
+- id: slo-burn-rate-definition
+  question: What does a burn rate of 14.4 mean for a service with a 99.9% (0.999) 30-day availability
+    SLO?
+  expected_answer: The service is consuming its 30-day error budget 14.4 times faster than sustainable,
+    meaning a 1.44% error rate will exhaust 2% of the monthly budget in 1 hour.
+  explanation: Burn rate equals observed error_rate divided by allowed error_budget (1 - slo_target),
+    normalizing alerts across different SLO tiers.
+  common_misconception: Alerting on raw error counts without dividing by total request volume and the
+    service's error budget.
+- id: slo-multi-window-short-long-pair
+  question: Why does Google SRE recommend requiring both a long window and a short window to exceed the
+    burn-rate threshold before paging?
+  expected_answer: The long window filters out brief 10-second blips, while the short window prevents
+    stale alerts from lingering hours after an outage has already been fixed.
+  explanation: Logical AND between long_burn >= threshold and short_burn >= threshold achieves high precision
+    and fast alert reset time.
+  common_misconception: Alerting solely on a 1-hour average burn rate, which continues paging engineers
+    for up to 50 minutes after a fix is deployed.
+- id: slo-error-budget-freeze-policy
+  question: How should release teams respond when remaining error budget drops to zero or below?
+  expected_answer: Freeze non-critical feature launches and prioritize reliability, rollback, or mitigation
+    work until the error budget recovers.
+  explanation: Tying deployment velocity to quantitative error budgets aligns product and SRE teams without
+    subjective arguments over uptime.
+  common_misconception: Treating SLO error budgets as passive dashboard metrics with no operational consequence
+    when exhausted.

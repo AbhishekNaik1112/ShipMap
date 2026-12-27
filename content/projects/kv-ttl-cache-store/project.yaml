@@ -1,0 +1,37 @@
+id: kv-ttl-cache-store
+track_id: 01-core-sde
+title: In-Memory Key-Value Cache & TTL Store
+stage: beginner
+difficulty: foundation
+estimated_hours: 3
+runtime_tier: wasm
+stack:
+  - Python 3.11+
+  - collections.OrderedDict
+  - JSON
+  - pytest
+builds_on: []
+plain_english_summary: >-
+  Build a fast in-memory key-value cache that expires stale entries on schedule,
+  drops the oldest unused items when full, and saves live snapshots safely to
+  disk.
+first_pass: >-
+  Start with a monotonic-clock TTL key-value store, add O(1) bounded LRU
+  eviction with OrderedDict, and finish with hit/miss telemetry plus atomic
+  JSON snapshot export and reload.
+final_capstone: >-
+  Deliver a self-contained instrumented cache module supporting deterministic
+  clock injection, capacity-bounded eviction, hit-ratio reporting, and crash-safe
+  snapshot persistence.
+read_and_investigate:
+  - repo: tkem/cachetools
+    url: https://github.com/tkem/cachetools
+    target_paths:
+      - src/cachetools/_ttl.py
+      - src/cachetools/_lru.py
+    focus_question: How does cachetools combine OrderedDict eviction ordering with an injectable timer function to avoid background sweeper threads?
+exercises:
+  - 01-ttl-expiry-kv-store
+  - 02-bounded-lru-eviction
+  - 03-cache-stats-snapshot-flush
+license: CC-BY-4.0

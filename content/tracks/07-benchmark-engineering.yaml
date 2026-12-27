@@ -17,6 +17,7 @@ builds_on_tracks:
   - 00-foundation
   - 05-genai-engineering
 projects:
+  - golden-dataset-unit-grader
   - deterministic-coding-eval
   - calibrated-llm-judge
 planned_projects: []

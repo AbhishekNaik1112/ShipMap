@@ -1,33 +1,56 @@
 id: hmac-webhook-signatures
 title: HMAC Webhook Signatures & Replay Protection
 license: CC-BY-4.0
-definition: >-
-  HMAC webhook verification authenticates inbound webhook requests by computing
-  a keyed SHA-256 digest over the timestamp and raw request body bytes,
-  validating the signature with constant-time comparison, supporting multiple
-  v1 signatures during secret rotation, and rejecting stale timestamps outside a replay window.
+definition: HMAC webhook verification authenticates inbound webhook requests by computing a keyed SHA-256
+  digest over the timestamp and raw request body bytes, validating the signature with constant-time comparison,
+  supporting multiple v1 signatures during secret rotation, and rejecting stale timestamps outside a replay
+  window.
+layman_steps:
+- title: Prove incoming webhooks really came from your partner
+  explanation: HMAC webhook verification checks a cryptographic signature attached to each incoming request
+    using a shared secret known only to sender and receiver.
+  analogy: Like verifying a numbered wax seal and today's postmark on a bank courier letter before acting
+    on the instructions inside.
+- title: Why trusting raw JSON URLs is unsafe
+  explanation: Because webhook endpoints sit on the public internet, any attacker who guesses the URL
+    could send fake payment-succeeded messages without a signature check.
+- title: Verify raw bytes, timestamps, and rotated secrets
+  explanation: Hash the timestamp plus exact raw body bytes, reject stale timestamps outside your tolerance
+    window, accept multiple active secrets during rotation, and compare in constant time.
 tags:
-  - security
-  - webhooks
-  - cryptography
+- security
+- webhooks
+- cryptography
 sources:
-  - source_id: rfc-2104-hmac
-    section: "Section 2-3: Definition of HMAC & Keyed Hashing"
-  - source_id: stripe-webhooks-docs
-    section: "Verify webhook signatures manually & prevent replay attacks"
+- source_id: rfc-2104-hmac
+  section: 'Section 2-3: Definition of HMAC & Keyed Hashing'
+- source_id: stripe-webhooks-docs
+  section: Verify webhook signatures manually & prevent replay attacks
 quiz:
-  - id: hws-constant-time-compare
-    question: Why must webhook servers compare computed HMAC hex digests using hmac.compare_digest instead of the standard == operator?
-    expected_answer: Standard string equality returns early on the first mismatched byte, leaking timing side-channel information that hmac.compare_digest avoids.
-    explanation: Constant-time comparison always inspects the full digest length regardless of where a mismatch occurs.
-    common_misconception: Using plain == on SHA-256 hex strings is safe because cryptographic hashes hide the secret key.
-  - id: hws-timestamp-replay-window
-    question: Why is the Unix timestamp concatenated into the signed payload and validated against a tolerance window?
-    expected_answer: Without binding a fresh timestamp into the HMAC, an attacker who intercepts a valid webhook payload could replay it indefinitely.
-    explanation: Checking abs(now - timestamp) <= tolerance rejects captured requests once the replay window expires, while signing t prevents timestamp tampering.
-    common_misconception: Reading an unsigned X-Timestamp header without including it inside the HMAC input protects against replay attacks.
-  - id: hws-secret-rotation-v1
-    question: How do webhook verifiers support zero-downtime secret rotation without dropping valid deliveries in flight?
-    expected_answer: Accept a list of active secrets or multiple v1 signatures in the header and succeed if any valid v1 signature matches any active secret.
-    explanation: Overlapping old and new secrets during a rotation window lets producers and consumers roll keys independently without outage.
-    common_misconception: Replacing a single secret string atomically across producer and consumer servers simultaneously without overlap.
+- id: hws-constant-time-compare
+  question: Why must webhook servers compare computed HMAC hex digests using hmac.compare_digest instead
+    of the standard == operator?
+  expected_answer: Standard string equality returns early on the first mismatched byte, leaking timing
+    side-channel information that hmac.compare_digest avoids.
+  explanation: Constant-time comparison always inspects the full digest length regardless of where a mismatch
+    occurs.
+  common_misconception: Using plain == on SHA-256 hex strings is safe because cryptographic hashes hide
+    the secret key.
+- id: hws-timestamp-replay-window
+  question: Why is the Unix timestamp concatenated into the signed payload and validated against a tolerance
+    window?
+  expected_answer: Without binding a fresh timestamp into the HMAC, an attacker who intercepts a valid
+    webhook payload could replay it indefinitely.
+  explanation: Checking abs(now - timestamp) <= tolerance rejects captured requests once the replay window
+    expires, while signing t prevents timestamp tampering.
+  common_misconception: Reading an unsigned X-Timestamp header without including it inside the HMAC input
+    protects against replay attacks.
+- id: hws-secret-rotation-v1
+  question: How do webhook verifiers support zero-downtime secret rotation without dropping valid deliveries
+    in flight?
+  expected_answer: Accept a list of active secrets or multiple v1 signatures in the header and succeed
+    if any valid v1 signature matches any active secret.
+  explanation: Overlapping old and new secrets during a rotation window lets producers and consumers roll
+    keys independently without outage.
+  common_misconception: Replacing a single secret string atomically across producer and consumer servers
+    simultaneously without overlap.

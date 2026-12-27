@@ -2,27 +2,36 @@ id: grounded-hybrid-rag
 track_id: 05-genai-engineering
 title: Grounded Hybrid RAG with Citation Verification
 difficulty: intermediate
+stage: intermediate
 estimated_hours: 9
 runtime_tier: local_cli
 stack:
-  - Python 3.11+
-  - BM25
-  - Cosine Vector Search
-  - RRF
-  - pytest
+- Python 3.11+
+- BM25
+- Cosine Vector Search
+- RRF
+- pytest
 builds_on:
-  - sql-expense-ledger
-first_pass: Implement deterministic passage chunking with BM25 scoring, fuse BM25 and dense cosine rankings via Reciprocal Rank Fusion (k=60), and gate generated answers with a strict citation verifier.
-final_capstone: Assemble an end-to-end grounded retrieval pipeline that answers technical queries with verified [doc_id:chunk_id] spans and explicitly abstains whenever cited evidence fails claim support checks.
+- structured-prompt-json-validator
+- sql-expense-ledger
+plain_english_summary: Build a document search and answer checker that finds relevant passages using both
+  exact keywords and meaning. Before showing an answer, it checks every claim against the source paragraphs
+  and refuses to guess when evidence is missing.
+first_pass: Implement deterministic passage chunking with BM25 scoring, fuse BM25 and dense cosine rankings
+  via Reciprocal Rank Fusion (k=60), and gate generated answers with a strict citation verifier.
+final_capstone: Assemble an end-to-end grounded retrieval pipeline that answers technical queries with
+  verified [doc_id:chunk_id] spans and explicitly abstains whenever cited evidence fails claim support
+  checks.
 read_and_investigate:
-  - repo: pgvector/pgvector-python
-    url: https://github.com/pgvector/pgvector-python
-    target_paths:
-      - README.md
-      - pgvector/vector.py
-    focus_question: How does pgvector encode vector norms and distance operators so cosine distance stays consistent across SQL queries and Python client arrays?
+- repo: pgvector/pgvector-python
+  url: https://github.com/pgvector/pgvector-python
+  target_paths:
+  - README.md
+  - pgvector/vector.py
+  focus_question: How does pgvector encode vector norms and distance operators so cosine distance stays
+    consistent across SQL queries and Python client arrays?
 exercises:
-  - 01-bm25-passage-chunker
-  - 02-hybrid-rrf-retriever
-  - 03-citation-entailment-verifier
+- 01-bm25-passage-chunker
+- 02-hybrid-rrf-retriever
+- 03-citation-entailment-verifier
 license: CC-BY-4.0

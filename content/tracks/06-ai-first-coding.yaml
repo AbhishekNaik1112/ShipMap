@@ -17,6 +17,7 @@ builds_on_tracks:
   - 00-foundation
   - 05-genai-engineering
 projects:
+  - spec-repo-context-checklist
   - mcp-spec-to-pr-pipeline
 planned_projects: []
 license: CC-BY-4.0

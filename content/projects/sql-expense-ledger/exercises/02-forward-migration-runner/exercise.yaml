@@ -2,27 +2,42 @@ id: sql-expense-ledger/02-forward-migration-runner
 slug: 02-forward-migration-runner
 title: Forward-Only SQLite Migration Runner
 order: 2
+stage: beginner
 estimated_minutes: 90
 runtime_tier: wasm
 concepts:
-  - forward-only-migrations
-  - sql-transactions-acid
-  - relational-normalization
+- forward-only-migrations
+- sql-transactions-acid
+- relational-normalization
+layman_steps:
+- title: Update database shapes in numbered steps
+  explanation: Instead of editing tables by hand on each machine, store ordered SQL files like 001 and
+    002 so every database evolves through the exact same history.
+  analogy: Like following numbered pages in a build manual while checking off each completed page in a
+    logbook.
+- title: Skip steps already recorded
+  explanation: Record each applied migration version in a tracking table so running the updater twice
+    safely applies only brand-new files.
+- title: Catch silent edits with fingerprints
+  explanation: Save a cryptographic checksum for every applied file; if someone edits an old file later,
+    stop immediately before corrupting live data.
 try_first:
-  - Determine how to sort numbered migration filenames ('001_init.sql', '002_indexes.sql') deterministically and validate prefix uniqueness.
-  - Think through why a checksum mismatch on an already-applied migration must raise immediately before applying newer scripts.
+- Determine how to sort numbered migration filenames ('001_init.sql', '002_indexes.sql') deterministically
+  and validate prefix uniqueness.
+- Think through why a checksum mismatch on an already-applied migration must raise immediately before
+  applying newer scripts.
 scope_guardrails:
-  - Implement forward-only SQL migrations; do not implement automated down/rollback scripts.
-  - Assume single-statement or semicolon-delimited SQL files executed cleanly within a transaction.
+- Implement forward-only SQL migrations; do not implement automated down/rollback scripts.
+- Assume single-statement or semicolon-delimited SQL files executed cleanly within a transaction.
 verification_spec:
   mode: unit_tests
   command: pytest tests/test_migrations.py -v
   rubric:
-    - Applies pending migrations in ascending numeric order and records version + SHA-256 checksum in schema_migrations.
-    - Re-running apply_migrations is idempotent and skips already-applied versions.
-    - Editing a previously applied migration file triggers MigrationChecksumError without mutating the database.
+  - Applies pending migrations in ascending numeric order and records version + SHA-256 checksum in schema_migrations.
+  - Re-running apply_migrations is idempotent and skips already-applied versions.
+  - Editing a previously applied migration file triggers MigrationChecksumError without mutating the database.
 starter_files:
-  - migration_runner.py
+- migration_runner.py
 test_files:
-  - test_migrations.py
+- test_migrations.py
 license: CC-BY-4.0

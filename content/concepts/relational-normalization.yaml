@@ -1,34 +1,56 @@
 id: relational-normalization
 title: Relational Normalization & Monetary Minor Units
 license: CC-BY-4.0
-definition: >-
-  Normalizing relational tables eliminates update anomalies by storing each entity
-  once and enforcing relationships through foreign keys and check constraints. In
-  financial ledgers, storing amounts as integer minor units (e.g., cents) rather
-  than IEEE 754 floats prevents binary rounding drift.
+definition: Normalizing relational tables eliminates update anomalies by storing each entity once and
+  enforcing relationships through foreign keys and check constraints. In financial ledgers, storing amounts
+  as integer minor units (e.g., cents) rather than IEEE 754 floats prevents binary rounding drift.
+layman_steps:
+- title: Store each fact once and keep money in cents
+  explanation: Relational normalization separates entities into linked tables so updates happen in one
+    place, and financial ledgers store amounts as whole integer cents.
+  analogy: Like keeping one master contact card per friend and referencing it on event lists, while counting
+    every dollar strictly in pennies so nothing gets rounded away.
+- title: Why duplicated text and floats corrupt ledgers
+  explanation: Repeating names across every row creates spelling mismatches on edits, while binary floating-point
+    math turns simple additions like 0.1 + 0.2 into rounding drift.
+- title: Link foreign keys and enforce check constraints
+  explanation: Enable foreign key checks on every connection, store positive integer minor units, and
+    add database CHECK rules to block invalid types or negative entries.
 tags:
-  - sql
-  - data-modeling
-  - foundation
+- sql
+- data-modeling
+- foundation
 sources:
-  - source_id: sql-antipatterns
-    section: "Chapter 14: Rounding Errors (FLOAT vs Exact Numeric Types)"
-  - source_id: sqlite-docs
-    section: "Foreign Key Support & Strict Typing"
-    url: https://www.sqlite.org/foreignkeys.html
+- source_id: sql-antipatterns
+  section: 'Chapter 14: Rounding Errors (FLOAT vs Exact Numeric Types)'
+- source_id: sqlite-docs
+  section: Foreign Key Support & Strict Typing
+  url: https://www.sqlite.org/foreignkeys.html
 quiz:
-  - id: norm-float-money
-    question: Why does storing currency balances in SQL REAL or IEEE 754 float columns cause reconciliation failures?
-    expected_answer: Base-2 floating-point cannot represent decimal fractions like 0.10 or 0.01 exactly, accumulating rounding errors across sums and transfers.
-    explanation: Storing integer minor units (cents) or fixed-precision NUMERIC keeps arithmetic exact so debits and credits always balance to zero.
-    common_misconception: Assuming rounding display strings to two decimal places hides float inaccuracy in underlying database sums.
-  - id: norm-sqlite-fk-pragma
-    question: What happens in SQLite if you declare REFERENCES foreign keys in CREATE TABLE without enabling PRAGMA foreign_keys = ON?
-    expected_answer: SQLite parses the foreign key syntax but does not enforce referential integrity at runtime unless PRAGMA foreign_keys = ON is set per connection.
-    explanation: For backwards compatibility, SQLite disables foreign key enforcement by default on every new connection, allowing orphan rows unless explicitly enabled.
-    common_misconception: Assuming SQLite enforces declared FOREIGN KEY constraints automatically the way PostgreSQL does.
-  - id: norm-eav-vs-typed
-    question: What operational risk arises when replacing typed relational columns with a generic key-value (EAV) table for core ledger attributes?
-    expected_answer: EAV tables sacrifice database-level type checks, NOT NULL guarantees, and simple foreign keys, pushing structural integrity into ad-hoc application queries.
-    explanation: Explicit columns let the SQL engine reject malformed rows and build direct B-tree indexes over validated types.
-    common_misconception: Thinking a generic attribute_name/attribute_value table makes schemas more flexible without hurting query correctness or indexing.
+- id: norm-float-money
+  question: Why does storing currency balances in SQL REAL or IEEE 754 float columns cause reconciliation
+    failures?
+  expected_answer: Base-2 floating-point cannot represent decimal fractions like 0.10 or 0.01 exactly,
+    accumulating rounding errors across sums and transfers.
+  explanation: Storing integer minor units (cents) or fixed-precision NUMERIC keeps arithmetic exact so
+    debits and credits always balance to zero.
+  common_misconception: Assuming rounding display strings to two decimal places hides float inaccuracy
+    in underlying database sums.
+- id: norm-sqlite-fk-pragma
+  question: What happens in SQLite if you declare REFERENCES foreign keys in CREATE TABLE without enabling
+    PRAGMA foreign_keys = ON?
+  expected_answer: SQLite parses the foreign key syntax but does not enforce referential integrity at
+    runtime unless PRAGMA foreign_keys = ON is set per connection.
+  explanation: For backwards compatibility, SQLite disables foreign key enforcement by default on every
+    new connection, allowing orphan rows unless explicitly enabled.
+  common_misconception: Assuming SQLite enforces declared FOREIGN KEY constraints automatically the way
+    PostgreSQL does.
+- id: norm-eav-vs-typed
+  question: What operational risk arises when replacing typed relational columns with a generic key-value
+    (EAV) table for core ledger attributes?
+  expected_answer: EAV tables sacrifice database-level type checks, NOT NULL guarantees, and simple foreign
+    keys, pushing structural integrity into ad-hoc application queries.
+  explanation: Explicit columns let the SQL engine reject malformed rows and build direct B-tree indexes
+    over validated types.
+  common_misconception: Thinking a generic attribute_name/attribute_value table makes schemas more flexible
+    without hurting query correctness or indexing.

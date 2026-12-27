@@ -1,0 +1,48 @@
+id: structured-prompt-json-validator/02-json-fence-repair-validator
+slug: 02-json-fence-repair-validator
+title: Fenced JSON Extraction & Pydantic Validation Feedback
+order: 2
+stage: beginner
+estimated_minutes: 35
+runtime_tier: wasm
+concepts:
+  - llm-json-output-repair
+  - json-schema-structured-output
+  - prompt-instruction-data-separation
+layman_steps:
+  - title: Unwrap code fences and scan balanced braces carefully
+    explanation: >-
+      Strip ```json ... ``` blocks first; if unfenced prose surrounds the JSON,
+      scan balanced `{...}` or `[...]` brackets while ignoring braces inside
+      quoted strings so stray text does not break parsing.
+    analogy: >-
+      Extracting JSON from chatty prose is like lifting a sealed envelope out of
+      a padded mailer: remove the wrapping without tearing any JSON string
+      content inside.
+  - title: Validate against strict extra="forbid" Pydantic schemas
+    explanation: >-
+      Use `StrictPayloadModel` (`ConfigDict(extra="forbid")`) so misspelled or
+      hallucinated model keys fail immediately instead of passing silently.
+  - title: Convert Pydantic ValidationErrors into crisp repair hints
+    explanation: >-
+      Format each validation error with its dotted field path (such as
+      `severity: Input should be less than or equal to 5`) so callers can ask
+      the model to fix exact fields.
+try_first:
+  - 'Test prose containing `{note}` before a real JSON payload `{"title": "brace } inside string", "severity": 2}`.'
+  - Check what feedback string `validate_model_json` produces when an unknown key is present.
+scope_guardrails:
+  - Use Pydantic v2 (`model_validate`, `ConfigDict(extra="forbid")`) with zero network calls.
+  - Do not use naive greedy `\{.*\}` regexes that fail when prose has extra braces.
+verification_spec:
+  mode: unit_tests
+  command: pytest tests/test_json_repair.py -v
+  rubric:
+    - Extracts JSON cleanly from markdown code fences and surrounding prose even with braces inside JSON string values.
+    - Enforces extra="forbid" and field constraints via Pydantic v2 models.
+    - Returns human-readable dotted-path validation feedback on schema or JSON errors.
+starter_files:
+  - json_repair.py
+test_files:
+  - test_json_repair.py
+license: CC-BY-4.0

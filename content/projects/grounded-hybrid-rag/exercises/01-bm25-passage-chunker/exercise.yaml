@@ -2,27 +2,42 @@ id: grounded-hybrid-rag/01-bm25-passage-chunker
 slug: 01-bm25-passage-chunker
 title: Deterministic Passage Chunker & BM25Okapi Index
 order: 1
+stage: intermediate
 estimated_minutes: 90
 runtime_tier: local_cli
 concepts:
-  - bm25-lexical-scoring
-  - vector-cosine-similarity
-  - citation-grounding-verification
+- bm25-lexical-scoring
+- vector-cosine-similarity
+- citation-grounding-verification
+layman_steps:
+- title: Slice long documents with overlap
+  explanation: Long manuals do not fit cleanly into short answers, so split text into predictable overlapping
+    chunks so sentences split on a border are not lost.
+  analogy: Like photocopying a long book in overlapping page spreads so a key sentence spanning two pages
+    still appears intact on at least one sheet.
+- title: Reward rare words without letting spam win
+  explanation: Score chunks using BM25 so uncommon query words carry strong weight while repeating one
+    keyword fifty times stops adding extra score.
+- title: Adjust fairly for chunk length
+  explanation: Normalize scores by passage length so short, focused answers are not buried underneath
+    giant rambling documents.
 try_first:
-  - Verify edge cases in sliding-window chunking when overlap >= chunk_size (must raise ValueError) or when text is shorter than chunk_size.
-  - Check what happens to BM25 IDF when a query token appears in more than half of all corpus chunks versus zero chunks.
+- Verify edge cases in sliding-window chunking when overlap >= chunk_size (must raise ValueError) or when
+  text is shorter than chunk_size.
+- Check what happens to BM25 IDF when a query token appears in more than half of all corpus chunks versus
+  zero chunks.
 scope_guardrails:
-  - Use whitespace/alphanumeric lowercase tokenization; do not add stemming or external NLP dependencies.
-  - Keep BM25 corpus index in memory rather than persisting inverted postings to disk.
+- Use whitespace/alphanumeric lowercase tokenization; do not add stemming or external NLP dependencies.
+- Keep BM25 corpus index in memory rather than persisting inverted postings to disk.
 verification_spec:
   mode: unit_tests
   command: pytest tests/test_bm25_chunker.py -v
   rubric:
-    - Chunks maintain deterministic doc_id:idx IDs, overlap bounds, and cover every token at least once.
-    - BM25 saturation prevents repeated spam of a single term from infinitely scaling score.
-    - Unknown query tokens or empty queries return 0.0 scores cleanly without division errors.
+  - Chunks maintain deterministic doc_id:idx IDs, overlap bounds, and cover every token at least once.
+  - BM25 saturation prevents repeated spam of a single term from infinitely scaling score.
+  - Unknown query tokens or empty queries return 0.0 scores cleanly without division errors.
 starter_files:
-  - bm25_index.py
+- bm25_index.py
 test_files:
-  - test_bm25_chunker.py
+- test_bm25_chunker.py
 license: CC-BY-4.0
