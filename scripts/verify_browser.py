@@ -606,9 +606,9 @@ def audit_interactive_explorer(browser: Browser, base_url: str, failures: list[C
                 failures.append(
                     CheckFailure("Explorer", "/", vp_label, "dark", "Track 05 button did not become aria-pressed=true")
                 )
-            if "Grounded Hybrid RAG with Citation Verification" not in preview.inner_text():
+            if "Structured Prompt & JSON Output Validator" not in preview.inner_text():
                 failures.append(
-                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 05 preview did not display Grounded Hybrid RAG")
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 05 preview did not default to Structured Prompt & JSON Output Validator")
                 )
 
             t01_btn = track_selector.locator("button", has_text="Core SDE / SWE")
@@ -618,10 +618,30 @@ def audit_interactive_explorer(browser: Browser, base_url: str, failures: list[C
                     CheckFailure("Explorer", "/", vp_label, "dark", "Track 01 button did not become aria-pressed=true")
                 )
             preview.wait_for(state="visible", timeout=5000)
+            t01_preview_text = preview.inner_text()
+            if "In-Memory Key-Value Cache & TTL Store" not in t01_preview_text:
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 01 preview did not default to Stage 1 Beginner project In-Memory Key-Value Cache & TTL Store")
+                )
+            if "start here" not in t01_preview_text.lower():
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 01 Stage 1 Beginner preview missing Start Here badge")
+                )
+
+            # Stage Filter switches to Intermediate on Track 01 and resets cleanly
+            stage_filter_section = page.locator("section[aria-label='Stage filter']")
+            stage_filter_section.wait_for(state="visible", timeout=5000)
+            inter_btn = stage_filter_section.locator("button", has_text="2. Intermediate")
+            inter_btn.click()
+            if inter_btn.get_attribute("aria-pressed") != "true":
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Stage filter '2. Intermediate' did not set aria-pressed=true")
+                )
             if "Rate Limiter & Circuit Breaker Library" not in preview.inner_text():
                 failures.append(
-                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 01 preview did not display Rate Limiter & Circuit Breaker Library")
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Stage filter '2. Intermediate' did not switch Track 01 preview to Rate Limiter & Circuit Breaker Library")
                 )
+            stage_filter_section.locator("button", has_text="All Stages").click()
 
             # Return to Track 00 for Graph/Table + Project/Exercise selection checks
             t00_btn.click()
@@ -1192,6 +1212,32 @@ def audit_pure_docs_no_js(browser: Browser, base_url: str, failures: list[CheckF
                 if not page.url.endswith("/docs/projects/grounded-hybrid-rag"):
                     failures.append(
                         CheckFailure("NoJS-Nav", "/docs/tracks/05-genai-engineering", vp_label, "default", f"Failed link nav to project, url={page.url}")
+                    )
+
+                page.goto(f"{base_url}/docs/tracks/01-core-sde", wait_until="load", timeout=20000)
+                t01_docs_text = page.locator("article.docs-prose").inner_text()
+                if "Stage 1: Beginner" not in t01_docs_text or "Stage 2: Intermediate" not in t01_docs_text:
+                    failures.append(
+                        CheckFailure(
+                            "NoJS-Stages",
+                            "/docs/tracks/01-core-sde",
+                            vp_label,
+                            "default",
+                            "Expected Stage 1: Beginner and Stage 2: Intermediate headings on JS-disabled track docs",
+                        )
+                    )
+
+                page.goto(f"{base_url}/docs/concepts/token-bucket-rate-limiting", wait_until="load", timeout=20000)
+                concept_docs_text = page.locator("article.docs-prose").inner_text()
+                if "In Plain English (Step-by-Step)" not in concept_docs_text:
+                    failures.append(
+                        CheckFailure(
+                            "NoJS-Layman",
+                            "/docs/concepts/token-bucket-rate-limiting",
+                            vp_label,
+                            "default",
+                            "Expected 'In Plain English (Step-by-Step)' section on JS-disabled concept docs",
+                        )
                     )
 
                 page.goto(f"{base_url}/docs/concepts/atomic-file-writes", wait_until="load", timeout=20000)

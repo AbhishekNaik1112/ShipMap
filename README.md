@@ -41,20 +41,26 @@
 - **Studio Discussion Tab:** Per-exercise Q&A threads, spoiler-gated `"Show Your Implementation"` showcase toggle, and upvotes persisted locally in Dexie or synced to `/api/v1` when signed in.
 
 ### Phase 4 — Tier 3 `shipmap-cli`, Full 10-Track Curriculum & Community Workflow
-- **All 10 Tracks Active (`00`–`09`):** Expanded from 4 seed tracks to all 10 active tracks with **13 flagship projects and 39 runnable exercises** covering Core SDE, Frontend, Backend, Fullstack, Gen AI, AI-First Coding, Benchmark/Eval Engineering, QA/SDET, and DevOps/SRE—each backed by 3-item diagnostic quizzes and vetted human-authored sources (`content/sources/books.yaml`).
+- **All 10 Tracks Active (`00`–`09`):** Expanded from 4 seed tracks to all 10 active tracks covering Core SDE, Frontend, Backend, Fullstack, Gen AI, AI-First Coding, Benchmark/Eval Engineering, QA/SDET, and DevOps/SRE—each backed by 3-item diagnostic quizzes and vetted human-authored sources (`content/sources/books.yaml`).
 - **Tier 3 Local CLI (`packages/cli/` — `shipmap-cli`):** Installable Python CLI (`shipmap list`, `shipmap init`, `shipmap test`/`verify`, `shipmap submit`) supporting `pytest`, `node --test`, Docker, Playwright, k6, and local LLM eval harnesses with deterministic `test_suite_hash` tamper checks and HMAC-SHA256 signed receipt verification against `/api/v1/cli/verify`.
 - **Community Contribution Workflow:** Added [`CONTRIBUTING.md`](./CONTRIBUTING.md), PR checklist (`.github/PULL_REQUEST_TEMPLATE.md`), and Curriculum Proposal issue form (`.github/ISSUE_TEMPLATE/curriculum-proposal.yml`) enforcing the 4-tier schema, source vetting, and CI verification gates.
+
+### Batches A, B & C — Brand Identity, Cloudflare D1 CMS, Auth0 & Stage-Wise Beginner-Friendly Curriculum
+- **Stage-Wise Learning Path (`1. Beginner` -> `2. Intermediate` -> `3. Advanced`):** Expanded ShipMap to **10 active tracks, 22 projects, 66 exercises, 69 concepts, and 69 vetted human sources**, including 9 dedicated Stage 1 Beginner starter projects (`Start Here`) and Explorer stage filters + DAG/Table stage badges.
+- **Plain English Step-by-Step Explanations:** Added structured `plain_english_summary` and `layman_steps` (`title`, `explanation`, everyday `analogy`) surfaced in the Focus Studio `Plain English` tab (first tab in `LeftSpecPane`, with `Task` open by default) and zero-JS Pure Docs (`/docs/*`).
+- **Cloudflare D1 + Auth0 Google Login + `/admin` CMS:** Added 12-table Cloudflare D1 curriculum/user/progress storage (`infra/d1/migrations/0001_shipmap_schema.sql`, `scripts/sync_d1_content.py`), Auth0 OIDC sign-in with signed `HttpOnly` sessions, rate-limited `/admin` CMS endpoints, and SEO/AEO `/llms.txt` index.
 
 ## Repository Structure
 
 ```text
-apps/web/       Next.js 15 App Router frontend (Explorer, Project Overview, Pure Docs, Daily Review, Focus Studio)
+apps/web/       Next.js 15 App Router frontend (Explorer, Project Overview, Pure Docs, Daily Review, Focus Studio, Admin CMS)
 apps/api/       FastAPI + Alembic backend (Auth, LWW Sync, Notes, FSRS-4.5, Sandbox Proxy, CLI Verify, Discussions)
 packages/cli/   shipmap-cli Tier 3 local verification runner & signed receipt client
-content/        CC BY 4.0 tracks (10 active), projects (13), exercises (39), concepts, and human source metadata
+content/        CC BY 4.0 tracks (10 active), projects (22), exercises (66), concepts (69), and sources (69)
+infra/d1/       Cloudflare D1 SQL migrations
 tokens/         W3C DTCG OKLCH design tokens (primitives, light, dark)
-scripts/        Token compiler, contrast checker, Pydantic content validator, ZIP exporter, Playwright audit
-tests/          Python unit, content, studio, FastAPI API, CLI, and Playwright browser suites
+scripts/        Token compiler, contrast checker, Pydantic content validator, ZIP exporter, D1 sync, Playwright audit
+tests/          Python unit, content, studio, D1 sync, FastAPI API, CLI, and Playwright browser suites
 ```
 
 ## Quickstart & Verification

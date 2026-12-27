@@ -1,10 +1,11 @@
 # ShipMap — Delivery Plan
 
-**Current Execution Target:** **Phase 4 Complete** (Tier 3 `shipmap-cli`, Full 10-Track Curriculum Rollout, Community Contribution Workflow & Web/CI Parity).
+**Current Execution Target:** **Phase 4 + Batch A/B/C Complete** (Stage-Wise Curriculum, Plain English Walkthroughs, Auth0 Login, Cloudflare D1 CMS, Tier 3 `shipmap-cli`, and Full 10-Track Rollout).
 **Phase 1:** **Complete** (`main` at `06a4d65`, live on Vercel).
 **Phase 2:** **Complete** (`main` at `da1f169`, live on Vercel).
 **Phase 3:** **Complete** (`main` at `ba82b62`, live on Vercel).
 **Phase 4:** **Complete** (10 active tracks, 13 flagship projects, 39 exercises, `shipmap-cli`, and community contribution workflow).
+**Batches A, B & C:** **Complete** (Brand Favicon + SEO/AEO `/llms.txt`, Cloudflare D1 Curriculum & Auth0 Google Login + `/admin` CMS + Security/Rate-Limiting, and Stage-Wise 1→2→3 Beginner-to-Advanced Curriculum Expansion across 22 projects / 66 exercises / 69 concepts / 69 sources with `Plain English` walkthroughs).
 
 ---
 
@@ -103,3 +104,21 @@
 - Authored [`CONTRIBUTING.md`](./CONTRIBUTING.md), [`.github/PULL_REQUEST_TEMPLATE.md`](./.github/PULL_REQUEST_TEMPLATE.md), and [`.github/ISSUE_TEMPLATE/curriculum-proposal.yml`](./.github/ISSUE_TEMPLATE/curriculum-proposal.yml) documenting the 4-tier hierarchy, source vetting, and verification gates.
 - Mapped all 6 newly activated projects and 18 exercises in `apps/web/src/lib/studio-content.ts`, aligned `LocalCliPanel.tsx` with `shipmap init` / `shipmap verify` / `shipmap submit --dry-run`, removed hardcoded `72`-card / Phase 1 labels in `/review` and `/docs`, and scaled `DailyReviewWorkbench.tsx` remote queue fetching cleanly within API limits.
 - Updated `.github/workflows/ci.yml` (installing `packages/cli[test]` and running `tests/test_cli.py`), `tests/test_content.py`, `tests/test_studio_content.py`, `tests/test_api.py`, `scripts/verify_browser.py`, and `tests/test_browser.py` for full 10-track dynamic coverage.
+
+---
+
+## Batch A, Batch B & Batch C: Brand Identity, Cloudflare D1 CMS, Auth0 & Stage-Wise Beginner-Friendly Curriculum (Complete)
+
+### Batch A: Brand Identity, SEO & AEO
+- Authored unified vector ShipMap compass/node favicon & header brand mark (`apps/web/src/app/icon.svg`, `SiteHeader.tsx`).
+- Added dynamic SEO metadata, OpenGraph/sitemap/robots rules, and structured AEO `/llms.txt` index summarizing all active tracks, projects, stages, and Pure Docs URLs.
+
+### Batch B: Cloudflare D1 Database, Auth0 Google Login & `/admin` CMS
+- Provisioned 12-table Cloudflare D1 schema (`infra/d1/migrations/0001_shipmap_schema.sql`), deterministic SQL generator & REST sync (`scripts/sync_d1_content.py`, `apps/web/src/lib/d1-client.ts`, `d1-curriculum.ts`, `d1-auth-store.ts`), and `tests/test_d1_sync.py`.
+- Implemented Auth0 OIDC sign-in/callback/session routes (`/api/auth/login`, `/api/auth/callback`, `/api/auth/logout`, `/api/auth/me`) with signed `HttpOnly` encrypted cookies, admin allowlist checks, D1 availability fallback (`/?auth_error=storage_unavailable`), and rate-limited `/api/admin/*` CRUD + Publish-to-D1 endpoints (`scripts/test_batch_b_security.mjs`).
+- Built `/admin` CMS workbench for managing Tracks, Projects, Exercises, Concepts, and Sources without YAML editing.
+
+### Batch C: Stage-Wise Progression (`1. Beginner` -> `2. Intermediate` -> `3. Advanced`) & Plain English Walkthroughs
+- Extended `scripts/content_models.py`, `apps/web/src/lib/types.ts`, `scripts/export_content.py`, `scripts/sync_d1_content.py`, and `/admin` with `stage` (`beginner | intermediate | advanced`), `plain_english_summary`, and structured `layman_steps` (`title`, `explanation`, `analogy`).
+- Authored **9 Stage 1 Beginner starter projects** (+27 beginner exercises, +27 concepts, +25 vetted human sources) and stage/plain-English fields across all existing items, bringing ShipMap to **10 active tracks, 22 projects, 66 exercises, 69 concepts, and 69 human sources** (`shipmap-markdown.zip` & `shipmap-obsidian.zip`, 170 files each).
+- Added Explorer `Stage` filter bar (`All Stages`, `1. Beginner`, `2. Intermediate`, `3. Advanced`), `Start Here` & `StageBadge` indicators on DAG nodes, Curriculum Table rows, and Preview panel, Focus Studio `Plain English` first tab (`PlainEnglishTab.tsx` while preserving `Task` as default open), and zero-JS `/docs/*` Stage groupings + `In Plain English (Step-by-Step)` sections.

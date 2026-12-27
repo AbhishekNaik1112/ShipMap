@@ -368,10 +368,26 @@ def test_studio_left_pane_tabs_quiz_and_notes_wikilinks(live_server: str) -> Non
             left_pane = page.locator("section[aria-label='Exercise specification and learning resources']")
             left_pane.wait_for(state="visible", timeout=10000)
 
+            # Plain English tab is first in tablist, while Task remains selected by default
+            left_tabs = left_pane.locator("[role='tablist'] [role='tab']")
+            assert left_tabs.first.get_attribute("id") == "studio-left-tab-plain_english"
+            assert left_pane.locator("#studio-left-tab-task").get_attribute("aria-selected") == "true"
+
             # Task tab (default)
             assert left_pane.locator("section[aria-label='Try First']").is_visible()
             assert left_pane.locator("section[aria-label='Explicit Scope Guardrails']").is_visible()
             assert left_pane.locator("section[aria-label='Verification Spec']").is_visible()
+
+            # Plain English tab -> step-by-step walkthrough + CTA back to Task
+            left_pane.locator("#studio-left-tab-plain_english").click()
+            left_pane.locator("section[aria-label='In Plain English summary']").wait_for(
+                state="visible", timeout=5000
+            )
+            walkthrough = left_pane.locator("section[aria-label='Step-by-step plain-English walkthrough']")
+            walkthrough.wait_for(state="visible", timeout=5000)
+            assert walkthrough.locator("ol > li").count() >= 1
+            left_pane.locator("button", has_text="Ready to Code — Open Task Spec").click()
+            assert left_pane.locator("#studio-left-tab-task").get_attribute("aria-selected") == "true"
 
             # Concepts & Sources tab -> book citation BYO-PDF button
             left_pane.locator("#studio-left-tab-concepts").click()
@@ -959,5 +975,63 @@ def test_admin_graceful_unconfigured_mode_and_robots(live_server: str) -> None:
                     assert not bad_responses, f"HTTP >= 400 on /admin ({width}x{height}): {bad_responses}"
                 finally:
                     context.close()
+        finally:
+            browser.close()
+
+
+def test_stage_progression_explorer_and_plain_english_docs(live_server: str) -> None:
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--no-proxy-server"], env=build_clean_env())
+        try:
+            context = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="light")
+            page = context.new_page()
+            try:
+                page.goto(f"{live_server}/", wait_until="load", timeout=20000)
+                page.locator(".react-flow__node").first.wait_for(state="visible", timeout=10000)
+
+                stage_filter = page.locator("section[aria-label='Stage filter']")
+                for label in ("All Stages", "1. Beginner", "2. Intermediate", "3. Advanced"):
+                    assert stage_filter.locator("button", has_text=label).count() == 1
+
+                track_selector = page.locator("section[aria-label='Track selector']")
+                track_selector.locator("button", has_text="Core SDE / SWE").click()
+                preview = page.locator("section[aria-label='Live exercise preview']")
+                preview.wait_for(state="visible", timeout=5000)
+                assert "In-Memory Key-Value Cache & TTL Store" in preview.inner_text()
+                assert "start here" in preview.inner_text().lower()
+
+                stage_filter.locator("button", has_text="2. Intermediate").click()
+                assert "Rate Limiter & Circuit Breaker Library" in preview.inner_text()
+
+                stage_filter.locator("button", has_text="3. Advanced").click()
+                assert stage_filter.locator("button", has_text="3. Advanced").get_attribute("aria-pressed") == "true"
+
+                stage_filter.locator("button", has_text="1. Beginner").click()
+                assert "In-Memory Key-Value Cache & TTL Store" in preview.inner_text()
+            finally:
+                context.close()
+
+            nojs_context = browser.new_context(
+                viewport={"width": 1440, "height": 900},
+                java_script_enabled=False,
+            )
+            nojs_page = nojs_context.new_page()
+            try:
+                resp = nojs_page.goto(f"{live_server}/docs/tracks/01-core-sde", wait_until="load", timeout=20000)
+                assert resp is not None and resp.status == 200
+                track_text = nojs_page.locator("article.docs-prose").inner_text()
+                assert "Stage 1: Beginner" in track_text
+                assert "Stage 2: Intermediate" in track_text
+
+                resp2 = nojs_page.goto(
+                    f"{live_server}/docs/concepts/token-bucket-rate-limiting",
+                    wait_until="load",
+                    timeout=20000,
+                )
+                assert resp2 is not None and resp2.status == 200
+                concept_text = nojs_page.locator("article.docs-prose").inner_text()
+                assert "In Plain English (Step-by-Step)" in concept_text
+            finally:
+                nojs_context.close()
         finally:
             browser.close()
