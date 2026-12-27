@@ -9,6 +9,7 @@ import "@fontsource/newsreader/400-italic.css";
 import "@/styles/globals.css";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getLiveCurriculum } from "@/lib/curriculum-service";
+import { getLivePrinciples } from "@/lib/principles-service";
 import { buildSearchCorpus } from "@/lib/search";
 import { canonicalUrl, serializeJsonLd, SITE_URL } from "@/lib/site";
 
@@ -85,8 +86,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const curriculum = await getLiveCurriculum();
-  const searchEntries = buildSearchCorpus(curriculum);
+  const [curriculum, principles] = await Promise.all([
+    getLiveCurriculum(),
+    getLivePrinciples(),
+  ]);
+  const searchEntries = buildSearchCorpus(curriculum, principles);
 
   return (
     <html lang="en" className={GeistSans.variable} suppressHydrationWarning>

@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookText, Layers, Terminal } from "lucide-react";
+import { BookText, Layers, Scale, Terminal } from "lucide-react";
 
 export function SiteNavLinks() {
   const pathname = usePathname() || "/";
   const isDocs = pathname === "/docs" || pathname.startsWith("/docs/");
   const isStudio = pathname === "/studio" || pathname.startsWith("/studio/");
   const isReview = pathname === "/review" || pathname.startsWith("/review/");
+  const isPrinciples = pathname === "/principles" || pathname.startsWith("/principles/");
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
-  const isExplorer = !isDocs && !isStudio && !isReview && !isAdmin;
+  const isExplorer = !isDocs && !isStudio && !isReview && !isPrinciples && !isAdmin;
 
   return (
     <nav
@@ -63,6 +64,18 @@ export function SiteNavLinks() {
       >
         <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>Review</span>
+      </Link>
+      <Link
+        href="/principles"
+        aria-current={isPrinciples ? "page" : undefined}
+        className={`inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 ${
+          isPrinciples
+            ? "bg-accent-subtle text-accent"
+            : "text-ink-secondary hover:bg-subtle hover:text-ink"
+        }`}
+      >
+        <Scale className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>Principles</span>
       </Link>
     </nav>
   );

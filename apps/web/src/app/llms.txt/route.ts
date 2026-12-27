@@ -2,12 +2,16 @@ import {
   getCurriculumCacheStats,
   getLiveCurriculum,
 } from "@/lib/curriculum-service";
+import { getLivePrinciples } from "@/lib/principles-service";
 import { canonicalUrl } from "@/lib/site";
 
 export const revalidate = 60;
 
 export async function GET() {
-  const curriculum = await getLiveCurriculum();
+  const [curriculum, principles] = await Promise.all([
+    getLiveCurriculum(),
+    getLivePrinciples(),
+  ]);
   const stats = getCurriculumCacheStats();
   const projectsByTrack = new Map<string, typeof curriculum.projects>();
   for (const project of curriculum.projects) {
@@ -25,6 +29,7 @@ export async function GET() {
     `- Pure Docs Index (Zero-JS): ${canonicalUrl("/docs")}`,
     `- Focus Studio (COOP/COEP WASM IDE): ${canonicalUrl("/studio")}`,
     `- Daily Review (FSRS-4.5): ${canonicalUrl("/review")}`,
+    `- Engineering Principles (${principles.length}): ${canonicalUrl("/principles")}`,
     `- Authoritative Human Sources (${curriculum.sources.length}): ${canonicalUrl("/docs/sources")}`,
     `- Curriculum Export (Markdown ZIP, CC BY 4.0): ${canonicalUrl("/exports/shipmap-markdown.zip")}`,
     `- Curriculum Export (Obsidian Vault ZIP, CC BY 4.0): ${canonicalUrl("/exports/shipmap-obsidian.zip")}`,
@@ -54,6 +59,15 @@ export async function GET() {
   for (const concept of curriculum.concepts) {
     lines.push(
       `- [${concept.title}](${canonicalUrl(`/docs/concepts/${concept.id}`)}): ${concept.definition}`
+    );
+  }
+  lines.push("");
+
+  lines.push(`## Engineering Principles (${principles.length})`);
+  lines.push("");
+  for (const p of principles) {
+    lines.push(
+      `- [${p.acronym} — ${p.title}](${canonicalUrl(`/principles#${p.id}`)}): ${p.one_liner}`
     );
   }
   lines.push("");

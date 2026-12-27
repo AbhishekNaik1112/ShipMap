@@ -3,13 +3,21 @@ import {
   getCurriculumCacheStats,
   getLiveCurriculumSnapshot,
 } from "@/lib/curriculum-service";
+import {
+  getLivePrinciples,
+  getPrinciplesCacheStats,
+} from "@/lib/principles-service";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const snapshot = await getLiveCurriculumSnapshot();
+    const [snapshot, principles] = await Promise.all([
+      getLiveCurriculumSnapshot(),
+      getLivePrinciples(),
+    ]);
     const cache = getCurriculumCacheStats();
+    const principlesCache = getPrinciplesCacheStats();
     return NextResponse.json(
       {
         ok: true,
@@ -20,8 +28,10 @@ export async function GET() {
           exercises: snapshot.exercises.length,
           concepts: snapshot.concepts.length,
           sources: snapshot.sources.length,
+          principles: principles.length,
         },
         cache,
+        principlesCache,
       },
       { status: 200, headers: { "Cache-Control": "no-store" } }
     );

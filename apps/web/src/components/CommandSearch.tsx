@@ -9,6 +9,7 @@ import {
   FileCode2,
   FolderGit2,
   Lightbulb,
+  Scale,
   Search,
   X,
 } from "lucide-react";
@@ -24,6 +25,7 @@ const KIND_LABELS: Record<SearchEntry["kind"], string> = {
   exercise: "Exercise",
   concept: "Concept",
   source: "Source",
+  principle: "Principle",
 };
 
 function KindIcon({ kind }: { kind: SearchEntry["kind"] }) {
@@ -38,6 +40,8 @@ function KindIcon({ kind }: { kind: SearchEntry["kind"] }) {
       return <Lightbulb className="h-3.5 w-3.5 shrink-0 text-ink-secondary" aria-hidden="true" />;
     case "source":
       return <BookOpen className="h-3.5 w-3.5 shrink-0 text-ink-secondary" aria-hidden="true" />;
+    case "principle":
+      return <Scale className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />;
   }
 }
 

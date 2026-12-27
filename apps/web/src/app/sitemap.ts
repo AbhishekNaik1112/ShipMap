@@ -32,6 +32,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly",
       priority: 0.85,
     },
+    {
+      url: canonicalUrl("/principles"),
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
   ];
 
   for (const track of curriculum.tracks) {

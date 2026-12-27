@@ -116,6 +116,8 @@ def find_free_port() -> int:
 def ensure_local_sqlite_db() -> Path:
     db_path = REPO_ROOT / "dist" / "shipmap_local.db"
     schema_path = REPO_ROOT / "infra" / "d1" / "migrations" / "0001_shipmap_schema.sql"
+    principles_schema_path = REPO_ROOT / "infra" / "d1" / "migrations" / "0002_principles.sql"
+    principles_seed_path = REPO_ROOT / "infra" / "d1" / "seeds" / "0002_principles_seed.sql"
     seed_sql_path = REPO_ROOT / "dist" / "shipmap_seed.sql"
 
     needs_seed = not db_path.exists()
@@ -123,7 +125,8 @@ def ensure_local_sqlite_db() -> Path:
         try:
             with sqlite3.connect(db_path) as conn:
                 count = conn.execute("SELECT COUNT(*) FROM projects").fetchone()[0]
-                if int(count) < 22:
+                p_count = conn.execute("SELECT COUNT(*) FROM principles").fetchone()[0]
+                if int(count) < 22 or int(p_count) < 20:
                     needs_seed = True
         except sqlite3.Error:
             needs_seed = True
@@ -140,7 +143,9 @@ def ensure_local_sqlite_db() -> Path:
             db_path.unlink()
         with sqlite3.connect(db_path) as conn:
             conn.executescript(schema_path.read_text(encoding="utf-8"))
+            conn.executescript(principles_schema_path.read_text(encoding="utf-8"))
             conn.executescript(seed_sql_path.read_text(encoding="utf-8"))
+            conn.executescript(principles_seed_path.read_text(encoding="utf-8"))
     return db_path
 
 

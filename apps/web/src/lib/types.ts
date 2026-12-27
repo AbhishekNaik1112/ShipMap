@@ -135,9 +135,35 @@ export interface CurriculumData {
   sources: SourceEntry[];
 }
 
+export type PrincipleCategory =
+  | "solid"
+  | "code_craft"
+  | "architecture"
+  | "reliability_security";
+
+export interface EngineeringPrinciple {
+  id: string;
+  acronym: string;
+  title: string;
+  category: PrincipleCategory;
+  one_liner: string;
+  plain_english: string;
+  layman_analogy: string;
+  when_to_apply: string[];
+  anti_patterns: string[];
+  bad_code: string;
+  good_code: string;
+  code_language: string;
+  related_tracks: string[];
+  source_citation: string;
+  source_url: string;
+  sort_order: number;
+  updated_at?: string;
+}
+
 export interface SearchEntry {
   id: string;
-  kind: "track" | "project" | "exercise" | "concept" | "source";
+  kind: "track" | "project" | "exercise" | "concept" | "source" | "principle";
   title: string;
   subtitle: string;
   keywords: string;

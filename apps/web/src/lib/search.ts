@@ -1,6 +1,13 @@
-import type { CurriculumData, SearchEntry } from "./types";
+import type {
+  CurriculumData,
+  EngineeringPrinciple,
+  SearchEntry,
+} from "./types";
 
-export function buildSearchCorpus(data: CurriculumData): SearchEntry[] {
+export function buildSearchCorpus(
+  data: CurriculumData,
+  principles: EngineeringPrinciple[] = []
+): SearchEntry[] {
   const entries: SearchEntry[] = [];
   const projectMap = new Map(data.projects.map((p) => [p.id, p]));
 
@@ -89,6 +96,27 @@ export function buildSearchCorpus(data: CurriculumData): SearchEntry[] {
       keywords: [s.id, s.isbn ?? "", s.publisher ?? "", ...s.authors].join(" "),
       href: `/docs/sources#${s.id}`,
       docsHref: `/docs/sources#${s.id}`,
+    });
+  }
+
+  for (const p of principles) {
+    entries.push({
+      id: `principle:${p.id}`,
+      kind: "principle",
+      title: `${p.acronym} — ${p.title}`,
+      subtitle: p.one_liner,
+      keywords: [
+        p.id,
+        p.acronym,
+        p.title,
+        p.category,
+        p.plain_english,
+        ...p.when_to_apply,
+        ...p.anti_patterns,
+        p.source_citation,
+      ].join(" "),
+      href: `/principles#${p.id}`,
+      docsHref: `/principles#${p.id}`,
     });
   }
 
