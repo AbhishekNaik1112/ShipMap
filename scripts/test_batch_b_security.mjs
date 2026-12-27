@@ -424,6 +424,22 @@ async function seedMinimalCurriculum(adapter) {
     },
   ];
 
+  const conceptLaymanSteps = [
+    {
+      title: "Write changes to a temporary sibling file",
+      explanation: "Save the full updated content into a new temp file in the same folder first.",
+      analogy: "Like writing a clean replacement page before swapping it into a binder.",
+    },
+    {
+      title: "Flush data safely to storage",
+      explanation: "Force the operating system to write buffered bytes to disk before moving on.",
+    },
+    {
+      title: "Swap the file name in one step",
+      explanation: "Replace the target path atomically so readers never see a half-written file.",
+    },
+  ];
+
   await adapter.execute(
     `INSERT INTO concepts (id, title, definition, layman_steps_json, tags_json, sources_json, quiz_json, license, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -431,7 +447,7 @@ async function seedMinimalCurriculum(adapter) {
       "atomic-file-writes",
       "Atomic File Writes",
       "Writing updates to a sibling temp file, flushing to disk, and replacing the target path atomically.",
-      JSON.stringify(["Write to a temp file first", "Swap the file name in one step"]),
+      JSON.stringify(conceptLaymanSteps),
       JSON.stringify(["persistence", "reliability"]),
       JSON.stringify([{ source_id: "ddia-kleppmann", section: "Chapter 3" }]),
       JSON.stringify(quiz),
@@ -502,7 +518,7 @@ async function seedMinimalCurriculum(adapter) {
         },
       ]),
       "# CLI Task Runner\n\nBuild an atomic task store.",
-      "A command-line tool that saves tasks safely.",
+      "A command-line tool that saves tasks safely without corrupting files during crashes.",
       "CC-BY-4.0",
       0,
       ts,
@@ -533,7 +549,7 @@ async function seedMinimalCurriculum(adapter) {
         },
       ]),
       "# SQL Expense Ledger\n\nBuild a SQLite ledger.",
-      "A database-backed expense tracker.",
+      "A database-backed expense tracker with safe migrations and fast monthly reports.",
       "CC-BY-4.0",
       1,
       ts,
@@ -563,7 +579,7 @@ async function seedMinimalCurriculum(adapter) {
       JSON.stringify([{ path: "task_store.py", content: "def save_tasks():\n    pass\n" }]),
       JSON.stringify([{ path: "test_task_store.py", content: "def test_ok():\n    assert True\n" }]),
       "# Atomic Task Store\n\nImplement atomic save.",
-      JSON.stringify(["Write to a temp file", "Replace the target atomically"]),
+      JSON.stringify(conceptLaymanSteps),
       "CC-BY-4.0",
       ts,
     ]
@@ -1806,7 +1822,7 @@ describe("Batch B Security, Auth0, Rate Limiting, Sync & Admin CMS", () => {
               },
             ],
             overview_md: "# CLI Task Runner\n\nOverview.",
-            plain_english_summary: "A command-line tool.",
+            plain_english_summary: "A command-line tool that saves tasks safely without losing data.",
             license: "CC-BY-4.0",
           },
         }),
@@ -1867,7 +1883,7 @@ describe("Batch B Security, Auth0, Rate Limiting, Sync & Admin CMS", () => {
             final_capstone: "Combine the atomic store and resilient HTTP client into a dispatch command.",
             read_and_investigate: [null, { repo: 123 }],
             overview_md: "# Overview",
-            plain_english_summary: "Summary",
+            plain_english_summary: "A sample project summary that satisfies the minimum character length.",
             license: "CC-BY-4.0",
           },
         }),
@@ -2041,6 +2057,291 @@ describe("Batch B Security, Auth0, Rate Limiting, Sync & Admin CMS", () => {
     assert.equal(expSqlRes.status, 200);
     const sqlBody = await expSqlRes.text();
     assert.ok(sqlBody.includes("INSERT INTO"));
+
+    // 9. Batch C LaymanStep[] & plain_english_summary validation + round-trip
+    const makeQuiz = (prefix) => [
+      {
+        id: `${prefix}-q1`,
+        question: "Why should a configuration loader validate inputs at startup?",
+        expected_answer: "Fail fast before accepting traffic so broken deploys are caught immediately.",
+        explanation: "Startup checks catch missing secrets before requests fail in production.",
+        common_misconception: "Reading env vars lazily inside request handlers is safer.",
+      },
+      {
+        id: `${prefix}-q2`,
+        question: "What happens when a required secret environment variable is omitted?",
+        expected_answer: "The process raises a clear configuration error and exits non-zero.",
+        explanation: "Explicit startup errors point operators to the exact missing variable.",
+        common_misconception: "Falling back to an empty string secret works safely in production.",
+      },
+      {
+        id: `${prefix}-q3`,
+        question: "Why redact secret values before emitting startup configuration logs?",
+        expected_answer: "Log aggregators are broadly readable and must never store plaintext credentials.",
+        explanation: "Masked summaries verify presence without exposing credentials in logs.",
+        common_misconception: "Internal logs do not require secret redaction.",
+      },
+    ];
+
+    // 9a. Concept missing analogy -> 400
+    const noAnalogyConceptRes = await curriculumRoute.POST(
+      new NextRequest("https://shipmap.test/api/admin/curriculum", {
+        method: "POST",
+        headers: {
+          origin: "https://shipmap.test",
+          "content-type": "application/json",
+          cookie: adminCookie,
+        },
+        body: JSON.stringify({
+          entity: "concept",
+          data: {
+            id: "no-analogy-concept",
+            title: "No Analogy Concept",
+            license: "CC-BY-4.0",
+            definition: "A detailed concept definition exceeding the forty character minimum requirement.",
+            layman_steps: [
+              { title: "Step one title", explanation: "First plain English explanation meeting twenty chars." },
+              { title: "Step two title", explanation: "Second plain English explanation meeting twenty chars." },
+              { title: "Step three title", explanation: "Third plain English explanation meeting twenty chars." },
+            ],
+            tags: ["config"],
+            sources: [{ source_id: "ddia-kleppmann", section: "Chapter 1" }],
+            quiz: makeQuiz("no-analogy"),
+          },
+        }),
+      })
+    );
+    assert.equal(noAnalogyConceptRes.status, 400);
+
+    // 9b. Valid Concept with 3 LaymanSteps + analogy -> 201 and round-trips cleanly
+    for (const cid of ["batch-c-concept-a", "batch-c-concept-b"]) {
+      const cRes = await curriculumRoute.POST(
+        new NextRequest("https://shipmap.test/api/admin/curriculum", {
+          method: "POST",
+          headers: {
+            origin: "https://shipmap.test",
+            "content-type": "application/json",
+            cookie: adminCookie,
+          },
+          body: JSON.stringify({
+            entity: "concept",
+            data: {
+              id: cid,
+              title: `Concept ${cid}`,
+              license: "CC-BY-4.0",
+              definition: "A detailed concept definition exceeding the forty character minimum requirement.",
+              layman_steps: [
+                {
+                  title: "Check required inputs early",
+                  explanation: "Read and verify all required settings before starting background workers.",
+                  analogy: "Like checking your passport and ticket before boarding an airplane.",
+                },
+                {
+                  title: "Mask sensitive credentials",
+                  explanation: "Replace secret tokens with placeholders before printing status summaries.",
+                  analogy: "   ",
+                },
+                {
+                  title: "Stop immediately on errors",
+                  explanation: "Exit with a clear message if any required setting is missing or invalid.",
+                },
+              ],
+              tags: ["config"],
+              sources: [{ source_id: "ddia-kleppmann", section: "Chapter 1" }],
+              quiz: makeQuiz(cid),
+            },
+          }),
+        })
+      );
+      assert.equal(cRes.status, 201, `Expected 201 creating ${cid}, got ${cRes.status}`);
+      const cJson = await cRes.json();
+      const savedConcept = cJson.concepts.find((c) => c.id === cid);
+      assert.ok(savedConcept);
+      assert.equal(savedConcept.layman_steps.length, 3);
+      assert.equal(
+        savedConcept.layman_steps[0].analogy,
+        "Like checking your passport and ticket before boarding an airplane."
+      );
+      assert.equal("analogy" in savedConcept.layman_steps[1], false);
+    }
+
+    // 9c. Exercise PUT with blank analogy normalizes to undefined (omitted)
+    const exUpdateRes = await curriculumRoute.PUT(
+      new NextRequest("https://shipmap.test/api/admin/curriculum", {
+        method: "PUT",
+        headers: {
+          origin: "https://shipmap.test",
+          "content-type": "application/json",
+          cookie: adminCookie,
+        },
+        body: JSON.stringify({
+          entity: "exercise",
+          data: {
+            id: "cli-http-task-runner/01-atomic-task-store",
+            project_id: "cli-http-task-runner",
+            slug: "01-atomic-task-store",
+            title: "Atomic JSON Task Store",
+            order: 1,
+            stage: "beginner",
+            estimated_minutes: 45,
+            runtime_tier: "wasm",
+            concepts: ["atomic-file-writes", "batch-c-concept-a", "batch-c-concept-b"],
+            try_first: ["Run pytest to inspect starter behavior."],
+            scope_guardrails: ["Do not use external databases."],
+            verification_spec: {
+              mode: "unit_tests",
+              command: "pytest tests/test_task_store.py -v",
+              rubric: ["Atomic save leaves zero temp files."],
+            },
+            starter_file_contents: [{ path: "task_store.py", content: "def save_tasks():\n    pass\n" }],
+            test_file_contents: [{ path: "test_task_store.py", content: "def test_ok():\n    assert True\n" }],
+            prompt_md: "# Atomic Task Store\n\nImplement atomic save.",
+            layman_steps: [
+              {
+                title: "Write to a temporary file",
+                explanation: "Create a sibling temporary file in the same directory as the target.",
+                analogy: "   ",
+              },
+              {
+                title: "Flush bytes to disk",
+                explanation: "Ensure the operating system writes buffered contents before renaming.",
+              },
+              {
+                title: "Swap the file atomically",
+                explanation: "Call os.replace so readers only ever see complete file versions.",
+              },
+            ],
+            license: "CC-BY-4.0",
+          },
+        }),
+      })
+    );
+    assert.equal(exUpdateRes.status, 200);
+    const exUpdateJson = await exUpdateRes.json();
+    const updatedEx = exUpdateJson.exercises.find(
+      (e) => e.id === "cli-http-task-runner/01-atomic-task-store"
+    );
+    assert.equal(updatedEx.layman_steps.length, 3);
+    assert.equal("analogy" in updatedEx.layman_steps[0], false);
+
+    // 9d. Project short plain_english_summary (< 25 chars) rejected with 400
+    const shortSummaryProjRes = await curriculumRoute.POST(
+      new NextRequest("https://shipmap.test/api/admin/curriculum", {
+        method: "POST",
+        headers: {
+          origin: "https://shipmap.test",
+          "content-type": "application/json",
+          cookie: adminCookie,
+        },
+        body: JSON.stringify({
+          entity: "project",
+          data: {
+            id: "short-summary-proj",
+            track_id: "01-core-sde",
+            title: "Short Summary Project",
+            difficulty: "foundation",
+            stage: "beginner",
+            estimated_hours: 3,
+            runtime_tier: "wasm",
+            stack: ["Python"],
+            builds_on: [],
+            plain_english_summary: "Too short summary.",
+            first_pass: "Build a minimal cache module with clear tests.",
+            final_capstone: "Add snapshot persistence and eviction telemetry.",
+            read_and_investigate: [
+              {
+                repo: "tkem/cachetools",
+                url: "https://github.com/tkem/cachetools",
+                target_paths: ["src/cachetools/__init__.py"],
+                focus_question: "How does cachetools separate eviction policy from TTL checks?",
+              },
+            ],
+            overview_md: "# Overview\n\nShort summary test.",
+            license: "CC-BY-4.0",
+          },
+        }),
+      })
+    );
+    assert.equal(shortSummaryProjRes.status, 400);
+
+    // 9e. Project DAG stage monotonicity: beginner cannot builds_on intermediate -> 400
+    const interProjRes = await curriculumRoute.POST(
+      new NextRequest("https://shipmap.test/api/admin/curriculum", {
+        method: "POST",
+        headers: {
+          origin: "https://shipmap.test",
+          "content-type": "application/json",
+          cookie: adminCookie,
+        },
+        body: JSON.stringify({
+          entity: "project",
+          data: {
+            id: "rate-limiter-demo",
+            track_id: "01-core-sde",
+            title: "Rate Limiter Demo",
+            difficulty: "intermediate",
+            stage: "intermediate",
+            estimated_hours: 6,
+            runtime_tier: "wasm",
+            stack: ["Python"],
+            builds_on: [],
+            plain_english_summary: "An intermediate rate limiter that controls how fast requests can arrive.",
+            first_pass: "Build a token bucket limiter with injectable clock.",
+            final_capstone: "Combine sliding window and circuit breaker rules.",
+            read_and_investigate: [
+              {
+                repo: "tkem/cachetools",
+                url: "https://github.com/tkem/cachetools",
+                target_paths: ["src/cachetools/__init__.py"],
+                focus_question: "How does cachetools track monotonic time without drift?",
+              },
+            ],
+            overview_md: "# Overview\n\nRate limiter.",
+            license: "CC-BY-4.0",
+          },
+        }),
+      })
+    );
+    assert.equal(interProjRes.status, 201);
+
+    const monoViolationRes = await curriculumRoute.POST(
+      new NextRequest("https://shipmap.test/api/admin/curriculum", {
+        method: "POST",
+        headers: {
+          origin: "https://shipmap.test",
+          "content-type": "application/json",
+          cookie: adminCookie,
+        },
+        body: JSON.stringify({
+          entity: "project",
+          data: {
+            id: "bad-beginner-dep",
+            track_id: "01-core-sde",
+            title: "Bad Beginner Dependency",
+            difficulty: "foundation",
+            stage: "beginner",
+            estimated_hours: 3,
+            runtime_tier: "wasm",
+            stack: ["Python"],
+            builds_on: ["rate-limiter-demo"],
+            plain_english_summary: "A beginner project that improperly depends on an intermediate project.",
+            first_pass: "Build a minimal cache module with clear tests.",
+            final_capstone: "Add snapshot persistence and eviction telemetry.",
+            read_and_investigate: [
+              {
+                repo: "tkem/cachetools",
+                url: "https://github.com/tkem/cachetools",
+                target_paths: ["src/cachetools/__init__.py"],
+                focus_question: "How does cachetools separate eviction policy from TTL checks?",
+              },
+            ],
+            overview_md: "# Overview\n\nBad dependency.",
+            license: "CC-BY-4.0",
+          },
+        }),
+      })
+    );
+    assert.equal(monoViolationRes.status, 400);
 
     adapter.close?.();
     d1.setD1TestAdapter(null);

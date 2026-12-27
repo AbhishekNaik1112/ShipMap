@@ -14,6 +14,16 @@ router = APIRouter(tags=["curriculum"])
 _CURRICULUM_CACHE_TTL = 300
 
 
+def _resolve_stage(difficulty: object, explicit_stage: object = None) -> str:
+    if explicit_stage in ("beginner", "intermediate", "advanced"):
+        return str(explicit_stage)
+    if difficulty == "foundation":
+        return "beginner"
+    if difficulty == "advanced":
+        return "advanced"
+    return "intermediate"
+
+
 @router.get("/tracks")
 async def list_tracks(
     cache: MemoryCacheBackend | RedisCacheBackend = Depends(get_cache),
@@ -69,10 +79,12 @@ async def get_track(
                     "track_id": proj["track_id"],
                     "title": proj["title"],
                     "difficulty": proj["difficulty"],
+                    "stage": _resolve_stage(proj.get("difficulty"), proj.get("stage")),
                     "estimated_hours": proj["estimated_hours"],
                     "runtime_tier": proj["runtime_tier"],
                     "stack": proj.get("stack", []),
                     "builds_on": proj.get("builds_on", []),
+                    "plain_english_summary": proj.get("plain_english_summary", ""),
                     "first_pass": proj.get("first_pass", ""),
                     "final_capstone": proj.get("final_capstone", ""),
                     "overview_md": proj.get("overview_md", ""),
@@ -101,6 +113,11 @@ async def get_exercise(
         return cached
 
     ex = store.exercises[canonical_id]
+    parent_proj = store.projects.get(str(ex.get("project_id", "")), {})
+    ex_stage = _resolve_stage(
+        parent_proj.get("difficulty"),
+        ex.get("stage") or parent_proj.get("stage"),
+    )
     concepts = []
     seen_sources: dict[str, dict[str, object]] = {}
 
@@ -112,6 +129,7 @@ async def get_exercise(
                     "id": concept["id"],
                     "title": concept["title"],
                     "definition": concept["definition"],
+                    "layman_steps": concept.get("layman_steps", []),
                     "tags": concept.get("tags", []),
                     "sources": concept.get("enriched_sources", []),
                     "quiz": concept.get("quiz", []),
@@ -129,9 +147,11 @@ async def get_exercise(
         "track_id": ex.get("track_id"),
         "title": ex["title"],
         "order": ex["order"],
+        "stage": ex_stage,
         "estimated_minutes": ex["estimated_minutes"],
         "runtime_tier": ex["runtime_tier"],
         "concepts": ex.get("concepts", []),
+        "layman_steps": ex.get("layman_steps", []),
         "try_first": ex.get("try_first", []),
         "scope_guardrails": ex.get("scope_guardrails", []),
         "verification_spec": ex.get("verification_spec", {}),

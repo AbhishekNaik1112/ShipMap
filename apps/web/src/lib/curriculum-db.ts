@@ -1,14 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import { marked } from "marked";
-import { getCurriculum } from "./content";
+import { getCurriculum, normalizeLaymanSteps } from "./content";
 import { d1Query, isD1Configured } from "./d1-client";
 import { resolveContainedPath } from "./studio-content";
 import type {
   Concept,
   ConceptSourceRef,
   CurriculumData,
+  CurriculumStage,
   Exercise,
+  LaymanStep,
   PlannedProject,
   Project,
   ProjectDifficulty,
@@ -22,7 +24,8 @@ import type {
   VerificationSpec,
 } from "./types";
 
-export type CurriculumStage = "beginner" | "intermediate" | "advanced";
+export type { CurriculumStage, LaymanStep };
+export { normalizeLaymanSteps };
 
 export interface ExerciseFileContent {
   path: string;
@@ -35,22 +38,17 @@ export interface AdminTrack extends Track {
 }
 
 export interface AdminProject extends Project {
-  stage: CurriculumStage;
-  plain_english_summary: string;
   sort_order?: number;
   updated_at?: string;
 }
 
 export interface AdminExercise extends Exercise {
-  stage: CurriculumStage;
-  layman_steps: string[];
   starter_file_contents: ExerciseFileContent[];
   test_file_contents: ExerciseFileContent[];
   updated_at?: string;
 }
 
 export interface AdminConcept extends Concept {
-  layman_steps: string[];
   updated_at?: string;
 }
 
@@ -180,6 +178,11 @@ const VALID_RUNTIME_TIERS = new Set<string>(["wasm", "cloud_sandbox", "local_cli
 const VALID_TRACK_STATUSES = new Set<string>(["active", "metadata_only"]);
 const VALID_DIFFICULTIES = new Set<string>(["foundation", "intermediate", "advanced"]);
 const VALID_STAGES = new Set<string>(["beginner", "intermediate", "advanced"]);
+const STAGE_RANK: Record<CurriculumStage, number> = {
+  beginner: 1,
+  intermediate: 2,
+  advanced: 3,
+};
 const VALID_VERIFICATION_MODES = new Set<string>([
   "unit_tests",
   "contract_tests",
@@ -306,20 +309,20 @@ export async function loadCurriculumSnapshot(): Promise<CurriculumSnapshot> {
 
     const projectStageById = new Map<string, CurriculumStage>();
     const projects: AdminProject[] = disk.projects.map((p, idx) => {
-      const stage = mapDifficultyToStage(p.difficulty);
+      const stage = mapDifficultyToStage(p.difficulty, p.stage);
       projectStageById.set(p.id, stage);
       return {
         ...p,
         stage,
-        plain_english_summary: "",
+        plain_english_summary: p.plain_english_summary ?? "",
         sort_order: idx,
       };
     });
 
     const exercises: AdminExercise[] = disk.exercises.map((e) => ({
       ...e,
-      stage: projectStageById.get(e.project_id) ?? "intermediate",
-      layman_steps: [],
+      stage: e.stage ?? projectStageById.get(e.project_id) ?? "intermediate",
+      layman_steps: normalizeLaymanSteps(e.layman_steps),
       starter_file_contents: readDiskFileContents(
         contentDir,
         e.project_id,
@@ -343,7 +346,7 @@ export async function loadCurriculumSnapshot(): Promise<CurriculumSnapshot> {
 
     const concepts: AdminConcept[] = disk.concepts.map((c) => ({
       ...c,
-      layman_steps: [],
+      layman_steps: normalizeLaymanSteps(c.layman_steps),
     }));
 
     const sources: AdminSource[] = disk.sources.map((s) => ({ ...s }));
@@ -411,7 +414,9 @@ export async function loadCurriculumSnapshot(): Promise<CurriculumSnapshot> {
       prompt_md: row.prompt_md,
       prompt_html: renderMarkdown(row.prompt_md),
       prompt_summary: extractSummary(row.prompt_md),
-      layman_steps: parseJsonColumn<string[]>(row.layman_steps_json, []),
+      layman_steps: normalizeLaymanSteps(
+        parseJsonColumn<unknown>(row.layman_steps_json, [])
+      ),
       updated_at: row.updated_at,
     };
     const list = exercisesByProject.get(row.project_id) ?? [];
@@ -485,7 +490,9 @@ export async function loadCurriculumSnapshot(): Promise<CurriculumSnapshot> {
     title: row.title,
     license: row.license,
     definition: row.definition,
-    layman_steps: parseJsonColumn<string[]>(row.layman_steps_json, []),
+    layman_steps: normalizeLaymanSteps(
+      parseJsonColumn<unknown>(row.layman_steps_json, [])
+    ),
     tags: parseJsonColumn<string[]>(row.tags_json, []),
     sources: parseJsonColumn<ConceptSourceRef[]>(row.sources_json, []),
     quiz: parseJsonColumn<QuizItem[]>(row.quiz_json, []),
@@ -689,6 +696,67 @@ function validateSourceEntity(source: Partial<AdminSource>, errors: string[]): v
   );
 }
 
+function validateLaymanSteps(
+  rawSteps: unknown,
+  context: string,
+  requireAnalogy: boolean,
+  errors: string[]
+): void {
+  if (!Array.isArray(rawSteps) || rawSteps.length < 3 || rawSteps.length > 4) {
+    errors.push(`${context} layman_steps must contain 3-4 LaymanStep items`);
+    return;
+  }
+  let analogyCount = 0;
+  for (let idx = 0; idx < rawSteps.length; idx++) {
+    const raw = rawSteps[idx] as unknown;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      errors.push(`${context} layman_steps[${idx}] must be an object`);
+      continue;
+    }
+    const step = raw as Record<string, unknown>;
+    const title = typeof step.title === "string" ? step.title.trim() : "";
+    const explanation =
+      typeof step.explanation === "string" ? step.explanation.trim() : "";
+    if (title.length < 3 || title.length > 120) {
+      errors.push(
+        `${context} layman_steps[${idx}] title must be 3-120 characters (got ${title.length})`
+      );
+    }
+    if (explanation.length < 20 || explanation.length > 650) {
+      errors.push(
+        `${context} layman_steps[${idx}] explanation must be 20-650 characters (got ${explanation.length})`
+      );
+    }
+    let analogy = "";
+    if (step.analogy !== undefined && step.analogy !== null) {
+      if (typeof step.analogy !== "string") {
+        errors.push(`${context} layman_steps[${idx}] analogy must be a string`);
+      } else {
+        analogy = step.analogy.trim();
+        if (analogy.length > 0) {
+          if (analogy.length < 10 || analogy.length > 400) {
+            errors.push(
+              `${context} layman_steps[${idx}] analogy must be 10-400 characters when provided`
+            );
+          } else {
+            analogyCount += 1;
+          }
+        }
+      }
+    }
+    checkProseText(
+      `${title} ${explanation} ${analogy}`,
+      `${context} layman_steps[${idx}]`,
+      errors
+    );
+  }
+  if (requireAnalogy && analogyCount === 0) {
+    errors.push(
+      `${context} must include an everyday analogy (>= 10 chars) in at least one layman_step`
+    );
+  }
+}
+
 function validateConceptEntity(
   concept: Partial<AdminConcept>,
   sourceIds: Set<string>,
@@ -709,6 +777,7 @@ function validateConceptEntity(
   if (defLen < 40 || defLen > 650) {
     errors.push(`Concept '${cid}' definition must be 40-650 characters (got ${defLen})`);
   }
+  validateLaymanSteps(concept.layman_steps, `Concept '${cid}'`, true, errors);
   if (
     !Array.isArray(concept.tags) ||
     concept.tags.length === 0 ||
@@ -902,8 +971,17 @@ function validateProjectEntity(
   if (!VALID_DIFFICULTIES.has(String(project.difficulty ?? ""))) {
     errors.push(`Project '${pid}' has invalid difficulty '${String(project.difficulty ?? "")}'`);
   }
-  if (project.stage !== undefined && !VALID_STAGES.has(String(project.stage))) {
-    errors.push(`Project '${pid}' has invalid stage '${String(project.stage)}'`);
+  if (!VALID_STAGES.has(String(project.stage ?? ""))) {
+    errors.push(`Project '${pid}' has invalid stage '${String(project.stage ?? "")}'`);
+  }
+  const plainSummary =
+    typeof project.plain_english_summary === "string"
+      ? project.plain_english_summary.trim()
+      : "";
+  if (plainSummary.length < 25 || plainSummary.length > 450) {
+    errors.push(
+      `Project '${pid}' plain_english_summary must be 25-450 characters (got ${plainSummary.length})`
+    );
   }
   if (!Number.isInteger(Number(project.estimated_hours)) || Number(project.estimated_hours) <= 0) {
     errors.push(`Project '${pid}' estimated_hours must be > 0`);
@@ -966,7 +1044,7 @@ function validateProjectEntity(
     }
   }
   checkProseText(
-    `${typeof project.title === "string" ? project.title : ""} ${
+    `${typeof project.title === "string" ? project.title : ""} ${plainSummary} ${
       typeof project.first_pass === "string" ? project.first_pass : ""
     } ${typeof project.final_capstone === "string" ? project.final_capstone : ""} ${
       typeof project.overview_md === "string" ? project.overview_md : ""
@@ -1004,9 +1082,10 @@ function validateExerciseEntity(
   if (!Number.isInteger(Number(exercise.order)) || Number(exercise.order) < 1) {
     errors.push(`Exercise '${exId}' order must be >= 1`);
   }
-  if (exercise.stage !== undefined && !VALID_STAGES.has(String(exercise.stage))) {
-    errors.push(`Exercise '${exId}' has invalid stage '${String(exercise.stage)}'`);
+  if (!VALID_STAGES.has(String(exercise.stage ?? ""))) {
+    errors.push(`Exercise '${exId}' has invalid stage '${String(exercise.stage ?? "")}'`);
   }
+  validateLaymanSteps(exercise.layman_steps, `Exercise '${exId}'`, false, errors);
   if (!Number.isInteger(Number(exercise.estimated_minutes)) || Number(exercise.estimated_minutes) <= 0) {
     errors.push(`Exercise '${exId}' estimated_minutes must be > 0`);
   }
@@ -1179,11 +1258,20 @@ export function validateCurriculumSnapshot(
   const projectGraph = new Map<string, string[]>();
   for (const proj of snapshot.projects) {
     projectGraph.set(proj.id, proj.builds_on ?? []);
+    const projRank = STAGE_RANK[proj.stage] ?? 2;
     for (const dep of proj.builds_on ?? []) {
       if (dep === proj.id) {
         errors.push(`Project '${proj.id}' cannot depend on itself`);
       } else if (!projectsById.has(dep)) {
         errors.push(`Project '${proj.id}' builds_on unknown project '${dep}'`);
+      } else {
+        const depProj = projectsById.get(dep)!;
+        const depRank = STAGE_RANK[depProj.stage] ?? 2;
+        if (depRank > projRank) {
+          errors.push(
+            `Project '${proj.id}' (stage '${proj.stage}') cannot build on higher-stage project '${dep}' (stage '${depProj.stage}')`
+          );
+        }
       }
     }
   }
@@ -1398,13 +1486,36 @@ export function validateEntityWrite(
     const tracksById = new Map(snapshot.tracks.map((t) => [t.id, t]));
     validateProjectEntity(item, tracksById, errors, false);
 
-    const projectIds = new Set(snapshot.projects.map((p) => p.id));
+    const projectsById = new Map(snapshot.projects.map((p) => [p.id, p]));
+    const projectIds = new Set(projectsById.keys());
     projectIds.add(id);
+    const projRank =
+      item.stage && VALID_STAGES.has(item.stage)
+        ? STAGE_RANK[item.stage]
+        : 2;
     for (const dep of item.builds_on ?? []) {
       if (dep === id) {
         errors.push(`Project '${id}' cannot depend on itself`);
       } else if (!projectIds.has(dep)) {
         errors.push(`Project '${id}' builds_on unknown project '${dep}'`);
+      } else {
+        const depProj = projectsById.get(dep);
+        if (depProj && STAGE_RANK[depProj.stage] > projRank) {
+          errors.push(
+            `Project '${id}' (stage '${String(item.stage)}') cannot build on higher-stage project '${dep}' (stage '${depProj.stage}')`
+          );
+        }
+      }
+    }
+    if (mode === "update" && item.stage && VALID_STAGES.has(item.stage)) {
+      for (const other of snapshot.projects) {
+        if (other.id !== id && other.builds_on.includes(id)) {
+          if (STAGE_RANK[other.stage] < projRank) {
+            errors.push(
+              `Project '${id}' cannot change to stage '${item.stage}' because lower-stage project '${other.id}' (stage '${other.stage}') builds on it`
+            );
+          }
+        }
       }
     }
 

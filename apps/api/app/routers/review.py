@@ -36,7 +36,7 @@ router = APIRouter(prefix="/me/review", tags=["review"])
 
 @router.get("/queue", response_model=ReviewQueueOut)
 async def get_review_queue(
-    limit: int = Query(default=20, ge=1, le=200),
+    limit: int = Query(default=20, ge=1, le=500),
     concept_id: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),

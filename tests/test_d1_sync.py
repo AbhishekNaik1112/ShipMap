@@ -53,16 +53,13 @@ EXPECTED_INDEXES = {
 
 EXPECTED_COUNTS = {
     "tracks": 10,
-    "projects": 13,
-    "exercises": 39,
-    "concepts": 42,
-    "sources": 60,
+    "projects": 22,
+    "exercises": 66,
+    "concepts": 69,
+    "sources": 69,
 }
 
 D1_ONLY_KEYS = {
-    "stage",
-    "plain_english_summary",
-    "layman_steps",
     "layman_steps_json",
     "sort_order",
     "updated_at",
@@ -156,12 +153,14 @@ def test_seed_sqlite_counts_stage_defaults_and_idempotency(tmp_path: Path) -> No
         assert _table_counts(conn) == EXPECTED_COUNTS
 
         project_rows = conn.execute("SELECT id, difficulty, stage FROM projects").fetchall()
-        assert len(project_rows) == 13
+        assert len(project_rows) == EXPECTED_COUNTS["projects"]
         project_stages: dict[str, str] = {}
         for pid, difficulty, stage in project_rows:
             assert stage in ("beginner", "intermediate", "advanced")
-            assert stage == DIFFICULTY_TO_STAGE[difficulty], (
-                f"Project {pid} difficulty {difficulty} expected stage {DIFFICULTY_TO_STAGE[difficulty]}, got {stage}"
+            orig_proj = _load_yaml(CONTENT_DIR / "projects" / pid / "project.yaml")
+            expected_stage = orig_proj.get("stage", DIFFICULTY_TO_STAGE[difficulty])
+            assert stage == expected_stage, (
+                f"Project {pid} expected stage {expected_stage}, got {stage}"
             )
             project_stages[pid] = stage
         assert {"beginner", "intermediate", "advanced"}.issubset(set(project_stages.values()))
@@ -169,7 +168,7 @@ def test_seed_sqlite_counts_stage_defaults_and_idempotency(tmp_path: Path) -> No
         exercise_rows = conn.execute(
             "SELECT id, project_id, stage, starter_files_json, test_files_json FROM exercises"
         ).fetchall()
-        assert len(exercise_rows) == 39
+        assert len(exercise_rows) == EXPECTED_COUNTS["exercises"]
         for ex_id, pid, stage, starter_json, test_json in exercise_rows:
             assert stage == project_stages[pid], (
                 f"Exercise {ex_id} stage {stage} should match project {pid} stage {project_stages[pid]}"
@@ -467,12 +466,12 @@ def test_export_content_roundtrip_passes_validate_content(tmp_path: Path) -> Non
     assert books_file.is_file()
     books_data = _load_yaml(books_file)
     assert not (set(books_data) & D1_ONLY_KEYS)
-    assert len(books_data["sources"]) == 60
+    assert len(books_data["sources"]) == EXPECTED_COUNTS["sources"]
     for src in books_data["sources"]:
         assert not (set(src) & D1_ONLY_KEYS)
 
     track_files = sorted((exported_dir / "tracks").glob("*.yaml"))
-    assert len(track_files) == 10
+    assert len(track_files) == EXPECTED_COUNTS["tracks"]
     for tf in track_files:
         exp_track = _load_yaml(tf)
         orig_track = _load_yaml(CONTENT_DIR / "tracks" / tf.name)
@@ -480,13 +479,15 @@ def test_export_content_roundtrip_passes_validate_content(tmp_path: Path) -> Non
         assert exp_track["projects"] == orig_track["projects"]
 
     concept_files = sorted((exported_dir / "concepts").glob("*.yaml"))
-    assert len(concept_files) == 42
+    assert len(concept_files) == EXPECTED_COUNTS["concepts"]
     for cf in concept_files:
         exp_concept = _load_yaml(cf)
+        orig_concept = _load_yaml(CONTENT_DIR / "concepts" / cf.name)
         assert not (set(exp_concept) & D1_ONLY_KEYS), f"D1 keys leaked into {cf}"
+        assert exp_concept.get("layman_steps") == orig_concept.get("layman_steps")
 
     project_dirs = sorted([p for p in (exported_dir / "projects").iterdir() if p.is_dir()])
-    assert len(project_dirs) == 13
+    assert len(project_dirs) == EXPECTED_COUNTS["projects"]
     exported_exercise_count = 0
     for pdir in project_dirs:
         assert (pdir / "project.yaml").is_file()
@@ -496,6 +497,8 @@ def test_export_content_roundtrip_passes_validate_content(tmp_path: Path) -> Non
         orig_proj = _load_yaml(CONTENT_DIR / "projects" / pdir.name / "project.yaml")
         assert not (set(exp_proj) & D1_ONLY_KEYS), f"D1 keys leaked into {pdir / 'project.yaml'}"
         assert exp_proj["exercises"] == orig_proj["exercises"]
+        assert exp_proj.get("stage") == orig_proj.get("stage")
+        assert exp_proj.get("plain_english_summary") == orig_proj.get("plain_english_summary")
 
         for slug in exp_proj["exercises"]:
             exported_exercise_count += 1
@@ -505,7 +508,10 @@ def test_export_content_roundtrip_passes_validate_content(tmp_path: Path) -> Non
             assert (ex_dir / "prompt.md").is_file() and (ex_dir / "prompt.md").read_text(encoding="utf-8").strip()
 
             exp_ex = _load_yaml(ex_dir / "exercise.yaml")
+            orig_ex = _load_yaml(orig_ex_dir / "exercise.yaml")
             assert not (set(exp_ex) & D1_ONLY_KEYS), f"D1 keys leaked into {ex_dir / 'exercise.yaml'}"
+            assert exp_ex.get("stage") == orig_ex.get("stage")
+            assert exp_ex.get("layman_steps") == orig_ex.get("layman_steps")
 
             for rel in exp_ex["starter_files"]:
                 assert (ex_dir / "starter" / rel).read_text(encoding="utf-8") == (
@@ -516,16 +522,16 @@ def test_export_content_roundtrip_passes_validate_content(tmp_path: Path) -> Non
                     orig_ex_dir / "tests" / rel
                 ).read_text(encoding="utf-8")
 
-    assert exported_exercise_count == 39
+    assert exported_exercise_count == EXPECTED_COUNTS["exercises"]
 
     ok, errors, stats = validate_content(exported_dir, REPO_ROOT)
     assert ok, f"validate_content failed on exported content:\n" + "\n".join(errors)
     assert errors == []
-    assert stats["tracks"] == 10
-    assert stats["projects"] == 13
-    assert stats["exercises"] == 39
-    assert stats["concepts"] == 42
-    assert stats["sources"] == 60
+    assert stats["tracks"] == EXPECTED_COUNTS["tracks"]
+    assert stats["projects"] == EXPECTED_COUNTS["projects"]
+    assert stats["exercises"] == EXPECTED_COUNTS["exercises"]
+    assert stats["concepts"] == EXPECTED_COUNTS["concepts"]
+    assert stats["sources"] == EXPECTED_COUNTS["sources"]
 
     cli_val = subprocess.run(
         [sys.executable, str(SCRIPTS_DIR / "validate_content.py"), "--content-dir", str(exported_dir)],

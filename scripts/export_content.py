@@ -13,6 +13,47 @@ import yaml
 
 FIXED_ZIP_DATETIME = (2026, 1, 1, 0, 0, 0)
 WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
+STAGE_ORDER = ("beginner", "intermediate", "advanced")
+STAGE_HEADINGS = {
+    "beginner": "Stage 1: Beginner",
+    "intermediate": "Stage 2: Intermediate",
+    "advanced": "Stage 3: Advanced",
+}
+STAGE_LABELS = {
+    "beginner": "Beginner",
+    "intermediate": "Intermediate",
+    "advanced": "Advanced",
+}
+
+
+def _resolve_stage(difficulty: str | None, explicit_stage: object = None) -> str:
+    if isinstance(explicit_stage, str) and explicit_stage in STAGE_LABELS:
+        return explicit_stage
+    if difficulty == "foundation":
+        return "beginner"
+    if difficulty == "advanced":
+        return "advanced"
+    return "intermediate"
+
+
+def _render_layman_steps_lines(steps: object) -> list[str]:
+    if not isinstance(steps, list) or not steps:
+        return []
+    rendered: list[str] = []
+    for idx, step in enumerate(steps, start=1):
+        if isinstance(step, dict):
+            title = str(step.get("title") or "").strip()
+            explanation = str(step.get("explanation") or "").strip()
+            analogy = str(step.get("analogy") or "").strip()
+            if title and explanation:
+                rendered.append(f"{idx}. **{title}** — {explanation}")
+            elif explanation or title:
+                rendered.append(f"{idx}. {title or explanation}")
+            if analogy:
+                rendered.append(f"   - *Analogy:* {analogy}")
+        elif isinstance(step, str) and step.strip():
+            rendered.append(f"{idx}. {step.strip()}")
+    return rendered
 
 
 def _load_yaml(path: Path) -> dict:
@@ -121,9 +162,19 @@ def _build_markdown_bundle(data: dict) -> dict[str, bytes]:
             "",
             f"**Tags:** {', '.join(f'`{t}`' for t in c['tags'])}",
             "",
+        ]
+        layman_lines = _render_layman_steps_lines(c.get("layman_steps"))
+        if layman_lines:
+            lines.extend([
+                "## In Plain English (Step-by-Step)",
+                "",
+                *layman_lines,
+                "",
+            ])
+        lines.extend([
             "## Vetted Human Sources",
             "",
-        ]
+        ])
         for ref in c["sources"]:
             src = data["sources"][ref["source_id"]]
             lines.append(f"- **{src['title']}** — {ref['section']} ([bibliography](../sources/bibliography.md))")
@@ -157,13 +208,21 @@ def _build_markdown_bundle(data: dict) -> dict[str, bytes]:
             lines.append(f"- **Builds On Tracks:** {deps}")
             lines.append("")
         if t["status"] == "active":
-            lines.extend(["## Projects", ""])
+            grouped: dict[str, list[dict]] = {s: [] for s in STAGE_ORDER}
             for pid in t["projects"]:
                 proj = data["projects"][pid]
-                lines.append(
-                    f"- [{proj['title']}](../projects/{pid}/README.md) — {proj['difficulty']}, {proj['estimated_hours']}h, `{proj['runtime_tier']}`"
-                )
-            lines.append("")
+                proj_stage = _resolve_stage(proj.get("difficulty"), proj.get("stage"))
+                grouped[proj_stage].append(proj)
+            for stage_key in STAGE_ORDER:
+                stage_projects = grouped[stage_key]
+                if not stage_projects:
+                    continue
+                lines.extend([f"## {STAGE_HEADINGS[stage_key]}", ""])
+                for proj in stage_projects:
+                    lines.append(
+                        f"- [{proj['title']}](../projects/{proj['id']}/README.md) `[Stage: {STAGE_LABELS[stage_key]}]` — {proj['difficulty']}, {proj['estimated_hours']}h, `{proj['runtime_tier']}`"
+                    )
+                lines.append("")
         else:
             lines.extend(["## Planned Projects", ""])
             for pp in t.get("planned_projects", []):
@@ -175,16 +234,25 @@ def _build_markdown_bundle(data: dict) -> dict[str, bytes]:
     for pid in sorted(data["projects"]):
         p = data["projects"][pid]
         tr = data["tracks"][p["track_id"]]
+        p_stage = _resolve_stage(p.get("difficulty"), p.get("stage"))
+        plain_summary = str(p.get("plain_english_summary") or "").strip()
         lines = [
             f"# {p['title']}",
             "",
             f"- **Track:** [{tr['number']} — {tr['title']}](../../tracks/{tr['id']}.md)",
-            f"- **Difficulty:** `{p['difficulty']}` | **Estimated Hours:** {p['estimated_hours']}h | **Runtime Tier:** `{p['runtime_tier']}`",
+            f"- **Stage:** `{p_stage}` | **Difficulty:** `{p['difficulty']}` | **Estimated Hours:** {p['estimated_hours']}h | **Runtime Tier:** `{p['runtime_tier']}`",
             f"- **Stack:** {', '.join(p['stack'])}",
         ]
         if p.get("builds_on"):
             deps = ", ".join(f"[{data['projects'][d]['title']}](../{d}/README.md)" for d in p["builds_on"])
             lines.append(f"- **Builds On:** {deps}")
+        if plain_summary:
+            lines.extend([
+                "",
+                "## In Plain English",
+                "",
+                plain_summary,
+            ])
         lines.extend([
             "",
             p["overview_md"],
@@ -197,7 +265,10 @@ def _build_markdown_bundle(data: dict) -> dict[str, bytes]:
             "",
         ])
         for ex in p["loaded_exercises"]:
-            lines.append(f"{ex['order']}. [{ex['title']}](exercises/{ex['slug']}.md) ({ex['estimated_minutes']}m)")
+            ex_stage = _resolve_stage(p.get("difficulty"), ex.get("stage") or p_stage)
+            lines.append(
+                f"{ex['order']}. [{ex['title']}](exercises/{ex['slug']}.md) [{ex_stage}] ({ex['estimated_minutes']}m)"
+            )
         lines.extend([
             "",
             "## Final Capstone",
@@ -215,12 +286,23 @@ def _build_markdown_bundle(data: dict) -> dict[str, bytes]:
         files[f"projects/{pid}/README.md"] = "\n".join(lines).encode("utf-8")
 
         for ex in p["loaded_exercises"]:
+            ex_stage = _resolve_stage(p.get("difficulty"), ex.get("stage") or p_stage)
+            ex_layman = _render_layman_steps_lines(ex.get("layman_steps"))
             ex_lines = [
                 f"# {ex['order']}. {ex['title']}",
                 "",
                 f"- **Project:** [{p['title']}](../README.md)",
-                f"- **Exercise ID:** `{ex['id']}` | **Estimated Minutes:** {ex['estimated_minutes']}m | **Runtime:** `{ex['runtime_tier']}`",
+                f"- **Stage:** `{ex_stage}` | **Exercise ID:** `{ex['id']}` | **Estimated Minutes:** {ex['estimated_minutes']}m | **Runtime:** `{ex['runtime_tier']}`",
                 "",
+            ]
+            if ex_layman:
+                ex_lines.extend([
+                    "## In Plain English (Step-by-Step)",
+                    "",
+                    *ex_layman,
+                    "",
+                ])
+            ex_lines.extend([
                 ex["prompt_md"],
                 "",
                 "## Try First",
@@ -241,7 +323,7 @@ def _build_markdown_bundle(data: dict) -> dict[str, bytes]:
                 f"- **Command:** `{ex['verification_spec']['command']}`",
                 *[f"- {r}" for r in ex["verification_spec"]["rubric"]],
                 "",
-            ]
+            ])
             files[f"projects/{pid}/exercises/{ex['slug']}.md"] = "\n".join(ex_lines).encode("utf-8")
 
     return files
@@ -318,9 +400,19 @@ def _build_obsidian_bundle(data: dict) -> dict[str, bytes]:
             "",
             c["definition"].strip(),
             "",
+        ]
+        layman_lines = _render_layman_steps_lines(c.get("layman_steps"))
+        if layman_lines:
+            lines.extend([
+                "## In Plain English (Step-by-Step)",
+                "",
+                *layman_lines,
+                "",
+            ])
+        lines.extend([
             "## Vetted Human Sources",
             "",
-        ]
+        ])
         for ref in c["sources"]:
             src = data["sources"][ref["source_id"]]
             lines.append(
@@ -372,13 +464,21 @@ def _build_obsidian_bundle(data: dict) -> dict[str, bytes]:
             deps = ", ".join(f"[[tracks/{d}|{data['tracks'][d]['title']}]]" for d in t["builds_on_tracks"])
             lines.extend([f"- **Builds On Tracks:** {deps}", ""])
         if t["status"] == "active":
-            lines.extend(["## Projects", ""])
+            grouped: dict[str, list[dict]] = {s: [] for s in STAGE_ORDER}
             for pid in t["projects"]:
                 proj = data["projects"][pid]
-                lines.append(
-                    f"- [[projects/{pid}|{proj['title']}]] — {proj['difficulty']}, {proj['estimated_hours']}h"
-                )
-            lines.append("")
+                proj_stage = _resolve_stage(proj.get("difficulty"), proj.get("stage"))
+                grouped[proj_stage].append(proj)
+            for stage_key in STAGE_ORDER:
+                stage_projects = grouped[stage_key]
+                if not stage_projects:
+                    continue
+                lines.extend([f"## {STAGE_HEADINGS[stage_key]}", ""])
+                for proj in stage_projects:
+                    lines.append(
+                        f"- [[projects/{proj['id']}|{proj['title']}]] `[Stage: {STAGE_LABELS[stage_key]}]` — {proj['difficulty']}, {proj['estimated_hours']}h"
+                    )
+                lines.append("")
         else:
             lines.extend(["## Planned Projects", ""])
             for pp in t.get("planned_projects", []):
@@ -390,12 +490,15 @@ def _build_obsidian_bundle(data: dict) -> dict[str, bytes]:
     for pid in sorted(data["projects"]):
         p = data["projects"][pid]
         tr = data["tracks"][p["track_id"]]
+        p_stage = _resolve_stage(p.get("difficulty"), p.get("stage"))
+        plain_summary = str(p.get("plain_english_summary") or "").strip()
         fm = _frontmatter({
             "id": p["id"],
             "track_id": p["track_id"],
             "title": p["title"],
             "type": "project",
             "difficulty": p["difficulty"],
+            "stage": p_stage,
             "estimated_hours": p["estimated_hours"],
             "runtime_tier": p["runtime_tier"],
             "license": p["license"],
@@ -406,11 +509,19 @@ def _build_obsidian_bundle(data: dict) -> dict[str, bytes]:
             f"# {p['title']}",
             "",
             f"- **Track:** [[tracks/{tr['id']}|{tr['number']} — {tr['title']}]]",
+            f"- **Stage:** `{p_stage}`",
             f"- **Stack:** {', '.join(p['stack'])}",
         ]
         if p.get("builds_on"):
             deps = ", ".join(f"[[projects/{d}|{data['projects'][d]['title']}]]" for d in p["builds_on"])
             lines.append(f"- **Builds On:** {deps}")
+        if plain_summary:
+            lines.extend([
+                "",
+                "## In Plain English",
+                "",
+                plain_summary,
+            ])
         lines.extend([
             "",
             p["overview_md"],
@@ -423,8 +534,9 @@ def _build_obsidian_bundle(data: dict) -> dict[str, bytes]:
             "",
         ])
         for ex in p["loaded_exercises"]:
+            ex_stage = _resolve_stage(p.get("difficulty"), ex.get("stage") or p_stage)
             lines.append(
-                f"{ex['order']}. [[projects/{pid}/{ex['slug']}|{ex['title']}]] ({ex['estimated_minutes']}m)"
+                f"{ex['order']}. [[projects/{pid}/{ex['slug']}|{ex['title']}]] [{ex_stage}] ({ex['estimated_minutes']}m)"
             )
         lines.extend([
             "",
@@ -443,11 +555,14 @@ def _build_obsidian_bundle(data: dict) -> dict[str, bytes]:
         files[f"projects/{pid}.md"] = "\n".join(lines).encode("utf-8")
 
         for ex in p["loaded_exercises"]:
+            ex_stage = _resolve_stage(p.get("difficulty"), ex.get("stage") or p_stage)
+            ex_layman = _render_layman_steps_lines(ex.get("layman_steps"))
             ex_fm = _frontmatter({
                 "id": ex["id"],
                 "slug": ex["slug"],
                 "project_id": pid,
                 "order": ex["order"],
+                "stage": ex_stage,
                 "type": "exercise",
                 "runtime_tier": ex["runtime_tier"],
                 "license": ex["license"],
@@ -459,7 +574,17 @@ def _build_obsidian_bundle(data: dict) -> dict[str, bytes]:
                 "",
                 f"- **Project:** [[projects/{pid}|{p['title']}]]",
                 f"- **Track:** [[tracks/{tr['id']}|{tr['title']}]]",
+                f"- **Stage:** `{ex_stage}`",
                 "",
+            ]
+            if ex_layman:
+                ex_lines.extend([
+                    "## In Plain English (Step-by-Step)",
+                    "",
+                    *ex_layman,
+                    "",
+                ])
+            ex_lines.extend([
                 ex["prompt_md"],
                 "",
                 "## Try First",
@@ -480,7 +605,7 @@ def _build_obsidian_bundle(data: dict) -> dict[str, bytes]:
                 f"- **Command:** `{ex['verification_spec']['command']}`",
                 *[f"- {r}" for r in ex["verification_spec"]["rubric"]],
                 "",
-            ]
+            ])
             files[f"projects/{pid}/{ex['slug']}.md"] = "\n".join(ex_lines).encode("utf-8")
 
     return files

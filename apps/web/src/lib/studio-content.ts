@@ -286,6 +286,50 @@ export function getRuntimeCapabilities(
     };
   }
 
+  if (
+    projectId === "accessible-form-keyboard-menu" ||
+    projectId === "typed-fullstack-task-board"
+  ) {
+    return {
+      primary: "webcontainer",
+      supportsPyodide: false,
+      supportsPGlite: false,
+      supportsWebContainer: true,
+      supportsLocalCli: true,
+      requiredPythonPackages: [],
+    };
+  }
+
+  if (projectId === "structured-prompt-json-validator") {
+    const needsPydantic = exerciseSlug === "02-json-fence-repair-validator";
+    return {
+      primary: "pyodide",
+      supportsPyodide: true,
+      supportsPGlite: false,
+      supportsWebContainer: false,
+      supportsLocalCli: true,
+      requiredPythonPackages: needsPydantic ? ["pytest", "pydantic"] : ["pytest"],
+    };
+  }
+
+  if (
+    projectId === "kv-ttl-cache-store" ||
+    projectId === "restful-notes-validation-api" ||
+    projectId === "spec-repo-context-checklist" ||
+    projectId === "golden-dataset-unit-grader" ||
+    projectId === "risk-based-smoke-test-suite" ||
+    projectId === "container-health-config-metrics"
+  ) {
+    return {
+      primary: "pyodide",
+      supportsPyodide: true,
+      supportsPGlite: false,
+      supportsWebContainer: false,
+      supportsLocalCli: true,
+      requiredPythonPackages: ["pytest"],
+    };
+  }
+
   return {
     primary: "local_cli",
     supportsPyodide: false,

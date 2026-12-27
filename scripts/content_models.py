@@ -12,6 +12,7 @@ SourceType = Literal["book", "rfc", "official_doc", "paper", "codebase"]
 RuntimeTier = Literal["wasm", "cloud_sandbox", "local_cli"]
 TrackStatus = Literal["active", "metadata_only"]
 ProjectDifficulty = Literal["foundation", "intermediate", "advanced"]
+StageLevel = Literal["beginner", "intermediate", "advanced"]
 VerificationMode = Literal["unit_tests", "contract_tests", "eval_harness", "cli_receipt"]
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -123,6 +124,38 @@ class QuizItem(BaseModel):
         return value
 
 
+class LaymanStep(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=3, max_length=120)
+    explanation: str = Field(min_length=20, max_length=650)
+    analogy: str | None = Field(default=None, min_length=10, max_length=400)
+
+    @field_validator("title", "explanation")
+    @classmethod
+    def _validate_non_blank(cls, value: str, info) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("LaymanStep title/explanation cannot be blank")
+        if info.field_name == "title" and len(stripped) < 3:
+            raise ValueError("LaymanStep title must be at least 3 characters")
+        if info.field_name == "explanation" and len(stripped) < 20:
+            raise ValueError("LaymanStep explanation must be at least 20 characters")
+        return stripped
+
+    @field_validator("analogy")
+    @classmethod
+    def _validate_analogy(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        if not stripped:
+            return None
+        if len(stripped) < 10:
+            raise ValueError("LaymanStep analogy, when provided, must be at least 10 characters")
+        return stripped
+
+
 class Concept(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -130,6 +163,7 @@ class Concept(BaseModel):
     title: str = Field(min_length=2)
     license: LicenseId
     definition: str = Field(min_length=40, max_length=650)
+    layman_steps: list[LaymanStep] = Field(min_length=3, max_length=4)
     tags: list[str] = Field(min_length=1)
     sources: list[ConceptSourceRef] = Field(min_length=1)
     quiz: list[QuizItem] = Field(min_length=3, max_length=3)
@@ -153,6 +187,14 @@ class Concept(BaseModel):
         ids = [q.id for q in self.quiz]
         if len(set(ids)) != 3:
             raise ValueError(f"Concept '{self.id}' quiz items must have 3 unique IDs")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_layman_analogy(self) -> Concept:
+        if not any(step.analogy for step in self.layman_steps):
+            raise ValueError(
+                f"Concept '{self.id}' must include an everyday analogy in at least one layman_step"
+            )
         return self
 
 
@@ -228,15 +270,25 @@ class Project(BaseModel):
     track_id: str = Field(min_length=3)
     title: str = Field(min_length=3)
     difficulty: ProjectDifficulty
+    stage: StageLevel
     estimated_hours: int = Field(gt=0)
     runtime_tier: RuntimeTier
     stack: list[str] = Field(min_length=1)
     builds_on: list[str] = Field(default_factory=list)
+    plain_english_summary: str = Field(min_length=25, max_length=450)
     first_pass: str = Field(min_length=15)
     final_capstone: str = Field(min_length=15)
     read_and_investigate: list[ReadAndInvestigateItem] = Field(min_length=1)
     exercises: list[str] = Field(min_length=3)
     license: LicenseId
+
+    @field_validator("plain_english_summary")
+    @classmethod
+    def _validate_plain_english_summary(cls, value: str) -> str:
+        stripped = value.strip()
+        if len(stripped) < 25:
+            raise ValueError("Project plain_english_summary must be at least 25 characters")
+        return stripped
 
     @field_validator("id")
     @classmethod
@@ -268,9 +320,11 @@ class Exercise(BaseModel):
     slug: str
     title: str = Field(min_length=3)
     order: int = Field(ge=1)
+    stage: StageLevel
     estimated_minutes: int = Field(gt=0)
     runtime_tier: RuntimeTier
     concepts: list[str] = Field(min_length=3, max_length=5)
+    layman_steps: list[LaymanStep] = Field(min_length=3, max_length=4)
     try_first: list[str] = Field(min_length=1, max_length=3)
     scope_guardrails: list[str] = Field(min_length=1)
     verification_spec: VerificationSpec

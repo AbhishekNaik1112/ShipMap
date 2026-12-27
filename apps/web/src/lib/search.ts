@@ -21,8 +21,16 @@ export function buildSearchCorpus(data: CurriculumData): SearchEntry[] {
       id: `project:${p.id}`,
       kind: "project",
       title: p.title,
-      subtitle: `${p.track_id} · ${p.difficulty} · ${p.estimated_hours}h`,
-      keywords: [p.id, p.track_id, ...p.stack, p.first_pass].join(" "),
+      subtitle: `${p.track_id} · ${p.stage} · ${p.estimated_hours}h`,
+      keywords: [
+        p.id,
+        p.track_id,
+        p.stage,
+        p.difficulty,
+        ...p.stack,
+        p.plain_english_summary,
+        p.first_pass,
+      ].join(" "),
       href: `/tracks/${p.track_id}/${p.id}`,
       docsHref: `/docs/projects/${p.id}`,
     });
@@ -31,16 +39,23 @@ export function buildSearchCorpus(data: CurriculumData): SearchEntry[] {
   for (const e of data.exercises) {
     const proj = projectMap.get(e.project_id);
     const trackId = proj?.track_id ?? "00-foundation";
+    const laymanKeywords = (e.layman_steps ?? []).flatMap((step) => [
+      step.title,
+      step.explanation,
+      step.analogy ?? "",
+    ]);
     entries.push({
       id: `exercise:${e.id}`,
       kind: "exercise",
       title: `${e.order}. ${e.title}`,
-      subtitle: `${proj?.title ?? e.project_id} · ${e.estimated_minutes}m`,
+      subtitle: `${proj?.title ?? e.project_id} · ${e.stage} · ${e.estimated_minutes}m`,
       keywords: [
         e.id,
         e.slug,
+        e.stage,
         ...e.concepts,
         ...e.try_first,
+        ...laymanKeywords,
         e.prompt_summary,
       ].join(" "),
       href: `/tracks/${trackId}/${e.project_id}#${e.slug}`,
@@ -49,12 +64,17 @@ export function buildSearchCorpus(data: CurriculumData): SearchEntry[] {
   }
 
   for (const c of data.concepts) {
+    const laymanKeywords = (c.layman_steps ?? []).flatMap((step) => [
+      step.title,
+      step.explanation,
+      step.analogy ?? "",
+    ]);
     entries.push({
       id: `concept:${c.id}`,
       kind: "concept",
       title: c.title,
       subtitle: c.definition,
-      keywords: [c.id, ...c.tags, c.definition].join(" "),
+      keywords: [c.id, ...c.tags, c.definition, ...laymanKeywords].join(" "),
       href: `/docs/concepts/${c.id}`,
       docsHref: `/docs/concepts/${c.id}`,
     });

@@ -99,6 +99,29 @@ def _map_difficulty_to_stage(difficulty: str, explicit_stage: str | None = None)
     return "intermediate"
 
 
+def _normalize_layman_steps(raw_steps: Any) -> list[dict[str, str]]:
+    if not isinstance(raw_steps, list):
+        return []
+    normalized: list[dict[str, str]] = []
+    for item in raw_steps:
+        if isinstance(item, dict):
+            title = str(item.get("title") or "").strip()
+            explanation = str(item.get("explanation") or "").strip()
+            analogy_raw = item.get("analogy")
+            analogy = str(analogy_raw).strip() if analogy_raw is not None else ""
+            step: dict[str, str] = {
+                "title": title,
+                "explanation": explanation,
+            }
+            if analogy:
+                step["analogy"] = analogy
+            normalized.append(step)
+        elif isinstance(item, str) and item.strip():
+            text = item.strip()
+            normalized.append({"title": text[:120], "explanation": text})
+    return normalized
+
+
 def collect_content_rows(content_dir: Path, timestamp: str) -> dict[str, Any]:
     """Read content/ directory into normalized D1 table row dictionaries."""
     content_dir = content_dir.resolve()
@@ -139,9 +162,7 @@ def collect_content_rows(content_dir: Path, timestamp: str) -> dict[str, Any]:
                 item["url"] = str(ref["url"])
             clean_sources.append(item)
 
-        layman_steps = c.get("layman_steps")
-        if not isinstance(layman_steps, list):
-            layman_steps = []
+        layman_steps = _normalize_layman_steps(c.get("layman_steps"))
 
         concept_rows.append(
             {
@@ -199,7 +220,7 @@ def collect_content_rows(content_dir: Path, timestamp: str) -> dict[str, Any]:
         pid = validate_safe_slug(str(p["id"]), "project.id")
         overview_md = (proj_dir / "overview.md").read_text(encoding="utf-8").strip()
         proj_stage = _map_difficulty_to_stage(str(p["difficulty"]), p.get("stage"))
-        plain_english_summary = str(p.get("plain_english_summary") or "")
+        plain_english_summary = str(p.get("plain_english_summary") or "").strip()
 
         project_rows.append(
             {
@@ -230,9 +251,7 @@ def collect_content_rows(content_dir: Path, timestamp: str) -> dict[str, Any]:
             ex = _load_yaml(ex_dir / "exercise.yaml")
             prompt_md = (ex_dir / "prompt.md").read_text(encoding="utf-8").strip()
             ex_stage = _map_difficulty_to_stage(str(p["difficulty"]), ex.get("stage") or proj_stage)
-            layman_steps = ex.get("layman_steps")
-            if not isinstance(layman_steps, list):
-                layman_steps = []
+            layman_steps = _normalize_layman_steps(ex.get("layman_steps"))
 
             starter_dir = ex_dir / "starter"
             starter_payload: list[dict[str, str]] = []
@@ -595,9 +614,9 @@ def export_sqlite_to_content(db_path: Path, out_dir: Path, license_source: Path 
             encoding="utf-8",
         )
 
-        # 2. Concepts -> concepts/<id>.yaml (strip Batch C layman_steps_json)
+        # 2. Concepts -> concepts/<id>.yaml
         concept_rows = conn.execute(
-            "SELECT id, title, license, definition, tags_json, sources_json, quiz_json FROM concepts ORDER BY id"
+            "SELECT id, title, license, definition, layman_steps_json, tags_json, sources_json, quiz_json FROM concepts ORDER BY id"
         ).fetchall()
         concepts_dir = out_dir / "concepts"
         concepts_dir.mkdir(parents=True, exist_ok=True)
@@ -618,6 +637,7 @@ def export_sqlite_to_content(db_path: Path, out_dir: Path, license_source: Path 
                 "title": r["title"],
                 "license": r["license"],
                 "definition": r["definition"],
+                "layman_steps": _normalize_layman_steps(json.loads(r["layman_steps_json"])),
                 "tags": json.loads(r["tags_json"]),
                 "sources": clean_sources,
                 "quiz": json.loads(r["quiz_json"]),
@@ -659,12 +679,12 @@ def export_sqlite_to_content(db_path: Path, out_dir: Path, license_source: Path 
             target = resolve_contained_path(tracks_dir, f"{tid}.yaml")
             target.write_text(_dump_yaml(track_doc), encoding="utf-8")
 
-        # 4. Projects & Exercises (strip Batch C stage, plain_english_summary, layman_steps_json)
+        # 4. Projects & Exercises
         project_rows = conn.execute(
             """
-            SELECT id, track_id, title, difficulty, estimated_hours, runtime_tier,
+            SELECT id, track_id, title, difficulty, stage, estimated_hours, runtime_tier,
                    stack_json, builds_on_json, first_pass, final_capstone,
-                   read_and_investigate_json, overview_md, license
+                   read_and_investigate_json, overview_md, plain_english_summary, license
             FROM projects
             ORDER BY sort_order, id
             """
@@ -680,8 +700,8 @@ def export_sqlite_to_content(db_path: Path, out_dir: Path, license_source: Path 
 
             ex_rows = conn.execute(
                 """
-                SELECT id, slug, title, order_num, estimated_minutes, runtime_tier,
-                       concepts_json, try_first_json, scope_guardrails_json,
+                SELECT id, slug, title, order_num, stage, estimated_minutes, runtime_tier,
+                       concepts_json, layman_steps_json, try_first_json, scope_guardrails_json,
                        verification_spec_json, starter_files_json, test_files_json,
                        prompt_md, license
                 FROM exercises
@@ -697,10 +717,12 @@ def export_sqlite_to_content(db_path: Path, out_dir: Path, license_source: Path 
                 "track_id": pr["track_id"],
                 "title": pr["title"],
                 "difficulty": pr["difficulty"],
+                "stage": pr["stage"],
                 "estimated_hours": int(pr["estimated_hours"]),
                 "runtime_tier": pr["runtime_tier"],
                 "stack": json.loads(pr["stack_json"]),
                 "builds_on": json.loads(pr["builds_on_json"]),
+                "plain_english_summary": pr["plain_english_summary"],
                 "first_pass": pr["first_pass"],
                 "final_capstone": pr["final_capstone"],
                 "read_and_investigate": json.loads(pr["read_and_investigate_json"]),
@@ -747,9 +769,11 @@ def export_sqlite_to_content(db_path: Path, out_dir: Path, license_source: Path 
                     "slug": ex_slug,
                     "title": ex["title"],
                     "order": int(ex["order_num"]),
+                    "stage": ex["stage"],
                     "estimated_minutes": int(ex["estimated_minutes"]),
                     "runtime_tier": ex["runtime_tier"],
                     "concepts": json.loads(ex["concepts_json"]),
+                    "layman_steps": _normalize_layman_steps(json.loads(ex["layman_steps_json"])),
                     "try_first": json.loads(ex["try_first_json"]),
                     "scope_guardrails": json.loads(ex["scope_guardrails_json"]),
                     "verification_spec": json.loads(ex["verification_spec_json"]),

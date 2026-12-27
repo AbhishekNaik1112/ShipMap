@@ -11,6 +11,7 @@ import {
   FileCode2,
   FolderGit2,
   Layers,
+  Lightbulb,
   ListChecks,
   Loader2,
   LogOut,
@@ -31,6 +32,7 @@ import type {
   CurriculumStage,
   CurriculumValidationResult,
   ExerciseFileContent,
+  LaymanStep,
 } from "@/lib/curriculum-db";
 import type {
   ConceptSourceRef,
@@ -115,6 +117,13 @@ function makeEmptyProject(defaultTrackId: string): AdminProject {
   };
 }
 
+function makeEmptyLaymanStep(): LaymanStep {
+  return {
+    title: "",
+    explanation: "",
+  };
+}
+
 function makeEmptyExercise(
   defaultProjectId: string,
   nextOrder: number,
@@ -145,7 +154,11 @@ function makeEmptyExercise(
     prompt_md: "",
     prompt_html: "",
     prompt_summary: "",
-    layman_steps: [],
+    layman_steps: [
+      makeEmptyLaymanStep(),
+      makeEmptyLaymanStep(),
+      makeEmptyLaymanStep(),
+    ],
   };
 }
 
@@ -165,7 +178,11 @@ function makeEmptyConcept(defaultSourceId: string): AdminConcept {
     title: "",
     license: "CC-BY-4.0",
     definition: "",
-    layman_steps: [],
+    layman_steps: [
+      makeEmptyLaymanStep(),
+      makeEmptyLaymanStep(),
+      makeEmptyLaymanStep(),
+    ],
     tags: ["systems"],
     sources: [
       {
@@ -276,6 +293,140 @@ function StringListEditor({
               </button>
             </div>
           ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LaymanStepsEditor({
+  label,
+  steps,
+  onChange,
+  requireAnalogy = false,
+  testId,
+}: {
+  label: string;
+  steps: LaymanStep[];
+  onChange: (next: LaymanStep[]) => void;
+  requireAnalogy?: boolean;
+  testId?: string;
+}) {
+  const canAdd = steps.length < 4;
+  const canRemove = steps.length > 3;
+
+  return (
+    <div
+      data-testid={testId}
+      className="space-y-3 rounded-[8px] border border-hairline bg-canvas p-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Lightbulb className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+          <span className="text-xs font-semibold text-ink">{label}</span>
+          <span className="rounded-[4px] border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-ink-muted">
+            {steps.length} / 3–4
+          </span>
+          {requireAnalogy ? (
+            <span className="text-[11px] text-ink-muted">
+              At least 1 step requires an analogy (10–400 chars)
+            </span>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          disabled={!canAdd}
+          onClick={() => onChange([...steps, makeEmptyLaymanStep()])}
+          className="inline-flex items-center gap-1 rounded-[6px] border border-hairline bg-surface px-2 py-1 text-[11px] font-medium text-ink-secondary hover:border-border-strong hover:text-ink disabled:opacity-50"
+        >
+          <Plus className="h-3 w-3" aria-hidden="true" />
+          <span>Add Step</span>
+        </button>
+      </div>
+
+      {steps.length === 0 ? (
+        <p className="rounded-[6px] border border-hairline bg-surface px-3 py-2 text-xs text-ink-muted">
+          No steps yet. Add 3–4 plain-English steps.
+        </p>
+      ) : (
+        <div className="space-y-2.5">
+          {steps.map((step, idx) => {
+            const updateStep = (patch: Partial<LaymanStep>) => {
+              const next = [...steps];
+              const merged: LaymanStep = { ...step, ...patch };
+              if (
+                merged.analogy !== undefined &&
+                merged.analogy.trim().length === 0
+              ) {
+                delete merged.analogy;
+              }
+              next[idx] = merged;
+              onChange(next);
+            };
+
+            return (
+              <div
+                key={idx}
+                className="space-y-2 rounded-[6px] border border-hairline bg-surface p-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-semibold uppercase tabular-nums text-ink-muted">
+                    Step {idx + 1}
+                  </span>
+                  {canRemove ? (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${label} step ${idx + 1}`}
+                      onClick={() => onChange(steps.filter((_, i) => i !== idx))}
+                      className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-hairline bg-canvas px-1.5 text-[11px] text-ink-muted hover:border-fail/40 hover:text-fail"
+                    >
+                      <Trash2 className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+
+                <input
+                  type="text"
+                  aria-label={`${label} step ${idx + 1} title`}
+                  placeholder="Step title (3–120 chars)"
+                  value={step.title}
+                  onChange={(e) => updateStep({ title: e.target.value })}
+                  className="w-full rounded-[6px] border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
+                />
+
+                <textarea
+                  rows={2}
+                  aria-label={`${label} step ${idx + 1} explanation`}
+                  placeholder="Plain-English explanation (20–650 chars)"
+                  value={step.explanation}
+                  onChange={(e) => updateStep({ explanation: e.target.value })}
+                  className="w-full rounded-[6px] border border-hairline bg-canvas p-2 text-xs text-ink"
+                />
+
+                <input
+                  type="text"
+                  aria-label={`${label} step ${idx + 1} analogy`}
+                  placeholder="Everyday analogy (optional, 10–400 chars when provided)"
+                  value={step.analogy ?? ""}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val.trim().length === 0) {
+                      const next = [...steps];
+                      const cleaned: LaymanStep = {
+                        title: step.title,
+                        explanation: step.explanation,
+                      };
+                      next[idx] = cleaned;
+                      onChange(next);
+                    } else {
+                      updateStep({ analogy: val });
+                    }
+                  }}
+                  className="w-full rounded-[6px] border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
+                />
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
@@ -1639,9 +1790,22 @@ export function AdminCmsWorkbench({
             </div>
 
             <label className="block space-y-1 text-xs">
-              <span className="font-medium text-ink-secondary">
-                Plain English Summary (Batch C Learner Tab)
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-ink-secondary">
+                  Plain English Summary (25–450 chars)
+                </span>
+                <span
+                  data-testid="project-plain-english-counter"
+                  className={`font-mono text-[11px] tabular-nums ${
+                    projectForm.plain_english_summary.trim().length < 25 ||
+                    projectForm.plain_english_summary.trim().length > 450
+                      ? "text-warn"
+                      : "text-ink-muted"
+                  }`}
+                >
+                  {projectForm.plain_english_summary.trim().length} / 25–450 chars
+                </span>
+              </div>
               <textarea
                 rows={3}
                 data-testid="project-plain-english-textarea"
@@ -2150,14 +2314,13 @@ export function AdminCmsWorkbench({
               />
             </div>
 
-            <StringListEditor
-              label="Plain English Layman Steps (Batch C)"
-              items={exerciseForm.layman_steps}
-              placeholder="Explain this step in plain everyday terms..."
+            <LaymanStepsEditor
+              label="Plain English Layman Steps"
+              testId="exercise-layman-steps-editor"
+              steps={exerciseForm.layman_steps}
               onChange={(layman_steps) =>
                 setExerciseForm({ ...exerciseForm, layman_steps })
               }
-              addLabel="Add Step"
             />
 
             <div className="space-y-2 rounded-[8px] border border-hairline bg-canvas p-3">
@@ -2409,14 +2572,14 @@ export function AdminCmsWorkbench({
               />
             </label>
 
-            <StringListEditor
+            <LaymanStepsEditor
               label="Plain English Layman Steps"
-              items={conceptForm.layman_steps}
-              placeholder="Explain intuition step by step..."
+              testId="concept-layman-steps-editor"
+              requireAnalogy
+              steps={conceptForm.layman_steps}
               onChange={(layman_steps) =>
                 setConceptForm({ ...conceptForm, layman_steps })
               }
-              addLabel="Add Step"
             />
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -17,6 +17,12 @@ from pydantic import ValidationError
 
 from content_models import Concept, Exercise, Project, SourcesRegistry, Track
 
+STAGE_RANK: dict[str, int] = {
+    "beginner": 1,
+    "intermediate": 2,
+    "advanced": 3,
+}
+
 PLACEHOLDER_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("TBD", re.compile(r"\bTBD\b")),
     ("FIXME", re.compile(r"\bFIXME\b")),
@@ -426,6 +432,11 @@ def validate_content(content_dir: Path, repo_root: Path) -> tuple[bool, list[str
                     errors.append(f"Exercise id '{ex.id}' must equal '{expected_id}'")
                 if ex.slug != ex_slug:
                     errors.append(f"Exercise slug '{ex.slug}' must equal directory '{ex_slug}'")
+                if ex.stage != project.stage:
+                    errors.append(
+                        f"Exercise '{ex.id}' stage '{ex.stage}' must match parent project "
+                        f"'{project.id}' stage '{project.stage}'"
+                    )
                 for cid in ex.concepts:
                     if cid not in concepts:
                         errors.append(
@@ -467,17 +478,52 @@ def validate_content(content_dir: Path, repo_root: Path) -> tuple[bool, list[str
 
         stats["projects"] = len(projects)
 
-        # Track -> project existence check
+        # Track -> project existence, beginner entry & stage ordering checks
         for track in tracks.values():
+            track_projs: list[Project] = []
             for pid in track.projects:
                 if pid not in projects:
                     errors.append(f"Track '{track.id}' references missing project '{pid}'")
+                else:
+                    track_projs.append(projects[pid])
 
-        # Project builds_on integrity + DAG cycle detection
+            if track.status == "active" and track_projs:
+                beginner_projs = [p for p in track_projs if p.stage == "beginner"]
+                if not beginner_projs:
+                    errors.append(
+                        f"Active track '{track.id}' must contain at least one 'beginner' project"
+                    )
+                if track.number != "00":
+                    for bp in beginner_projs:
+                        if bp.builds_on:
+                            errors.append(
+                                f"Stage 1 Beginner starter project '{bp.id}' in track '{track.id}' "
+                                "must have builds_on: []"
+                            )
+                prev_rank = 0
+                for p in track_projs:
+                    rank = STAGE_RANK[p.stage]
+                    if rank < prev_rank:
+                        errors.append(
+                            f"Track '{track.id}' projects list must order beginner projects before "
+                            f"intermediate/advanced (found '{p.id}' with stage '{p.stage}' out of order)"
+                        )
+                        break
+                    prev_rank = rank
+
+        # Project builds_on integrity + stage monotonicity + DAG cycle detection
         for project in projects.values():
+            proj_rank = STAGE_RANK[project.stage]
             for dep in project.builds_on:
                 if dep not in projects:
                     errors.append(f"Project '{project.id}' builds_on unknown project '{dep}'")
+                else:
+                    dep_proj = projects[dep]
+                    if STAGE_RANK[dep_proj.stage] > proj_rank:
+                        errors.append(
+                            f"Project '{project.id}' (stage '{project.stage}') cannot build on "
+                            f"higher-stage project '{dep}' (stage '{dep_proj.stage}')"
+                        )
 
         _detect_dag_cycles(
             {pid: p.builds_on for pid, p in projects.items()},

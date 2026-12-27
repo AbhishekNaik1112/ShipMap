@@ -331,6 +331,9 @@ async def test_health_and_curriculum_endpoints(
         tdata = track_detail.json()
         assert tdata["track"]["id"] == "00-foundation"
         assert len(tdata["projects"]) >= 2
+        for proj in tdata["projects"]:
+            assert proj["stage"] in ("beginner", "intermediate", "advanced")
+            assert isinstance(proj["plain_english_summary"], str)
 
         missing_track = await client.get("/api/v1/tracks/99-nonexistent")
         assert missing_track.status_code == 404
@@ -340,7 +343,11 @@ async def test_health_and_curriculum_endpoints(
             assert ex_resp.status_code == 200, ex_resp.text
             ex = ex_resp.json()
             assert ex["exercise"]["id"] == SAMPLE_EXERCISE_ID
+            assert ex["exercise"]["stage"] in ("beginner", "intermediate", "advanced")
+            assert isinstance(ex["exercise"]["layman_steps"], list)
             assert len(ex["concepts"]) >= 1
+            for concept in ex["concepts"]:
+                assert isinstance(concept["layman_steps"], list)
             assert len(ex["sources"]) >= 1
             assert "task_store.py" in ex["starter_files"]
             assert "test_task_store.py" in ex["test_files"]
@@ -915,6 +922,13 @@ async def test_fsrs_queue_lapse_and_sync(
         assert q_all.json()["total_cards"] == total_cards
         assert q_all.json()["new_count"] == total_cards
         assert len(q_all.json()["items"]) == 20
+
+        q_500 = await client.get("/api/v1/me/review/queue?limit=500")
+        assert q_500.status_code == 200
+        assert len(q_500.json()["items"]) == min(total_cards, 500)
+
+        q_501 = await client.get("/api/v1/me/review/queue?limit=501")
+        assert q_501.status_code == 422
 
         q_concept = await client.get("/api/v1/me/review/queue?concept_id=atomic-file-writes")
         assert q_concept.status_code == 200

@@ -14,6 +14,7 @@ import {
   type CurriculumEntityKind,
   type CurriculumSnapshot,
   type ExerciseFileContent,
+  type LaymanStep,
 } from "@/lib/curriculum-db";
 import { d1Execute, isD1Configured } from "@/lib/d1-client";
 import {
@@ -141,6 +142,37 @@ function normalizeConceptSources(value: unknown) {
       ...(url ? { url } : {}),
     };
   });
+}
+
+function normalizeLaymanStepInputs(value: unknown): LaymanStep[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const steps: LaymanStep[] = [];
+  for (const entry of value) {
+    if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+      const obj = entry as Record<string, unknown>;
+      const title = sanitizeMarkdownInput(asTrimmedString(obj.title)).trim();
+      const explanation = sanitizeMarkdownInput(
+        asTrimmedString(obj.explanation)
+      ).trim();
+      const analogy = sanitizeMarkdownInput(asTrimmedString(obj.analogy)).trim();
+      steps.push({
+        title,
+        explanation,
+        ...(analogy.length > 0 ? { analogy } : {}),
+      });
+    } else if (typeof entry === "string") {
+      const text = sanitizeMarkdownInput(entry).trim();
+      if (text.length > 0) {
+        steps.push({
+          title: text.slice(0, 120),
+          explanation: text,
+        });
+      }
+    }
+  }
+  return steps;
 }
 
 function sanitizeAndNormalizeEntity(
@@ -288,9 +320,7 @@ function sanitizeAndNormalizeEntity(
       prompt_md: sanitizeMarkdownInput(
         typeof raw.prompt_md === "string" ? raw.prompt_md : ""
       ),
-      layman_steps: asStringArray(raw.layman_steps).map((step) =>
-        sanitizeMarkdownInput(step)
-      ),
+      layman_steps: normalizeLaymanStepInputs(raw.layman_steps),
       license: asTrimmedString(raw.license, "CC-BY-4.0") || "CC-BY-4.0",
     };
   }
@@ -300,9 +330,7 @@ function sanitizeAndNormalizeEntity(
       id: asTrimmedString(raw.id),
       title: asTrimmedString(raw.title),
       definition: sanitizeMarkdownInput(asTrimmedString(raw.definition)).trim(),
-      layman_steps: asStringArray(raw.layman_steps).map((step) =>
-        sanitizeMarkdownInput(step)
-      ),
+      layman_steps: normalizeLaymanStepInputs(raw.layman_steps),
       tags: asStringArray(raw.tags),
       sources: normalizeConceptSources(raw.sources),
       quiz: Array.isArray(raw.quiz)
