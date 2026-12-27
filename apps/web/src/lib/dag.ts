@@ -41,7 +41,10 @@ export function getStartHereProjectIds(
     const ordered = track.projects
       .map((id) => projectMap.get(id))
       .filter((p): p is Project => Boolean(p));
-    const beginner = ordered.find((p) => p.stage === "beginner") ?? ordered[0];
+    const beginner =
+      ordered.find((p) => p.stage === "first_principles") ??
+      ordered.find((p) => p.stage === "beginner") ??
+      ordered[0];
     if (beginner) {
       startIds.add(beginner.id);
     }

@@ -990,24 +990,27 @@ def test_stage_progression_explorer_and_plain_english_docs(live_server: str) -> 
                 page.locator(".react-flow__node").first.wait_for(state="visible", timeout=10000)
 
                 stage_filter = page.locator("section[aria-label='Stage filter']")
-                for label in ("All Stages", "1. Beginner", "2. Intermediate", "3. Advanced"):
+                for label in ("All Stages", "0. First Principles", "1. Beginner", "2. Intermediate", "3. Advanced"):
                     assert stage_filter.locator("button", has_text=label).count() == 1
 
                 track_selector = page.locator("section[aria-label='Track selector']")
                 track_selector.locator("button", has_text="Core SDE / SWE").click()
                 preview = page.locator("section[aria-label='Live exercise preview']")
                 preview.wait_for(state="visible", timeout=5000)
-                assert "In-Memory Key-Value Cache & TTL Store" in preview.inner_text()
+                assert "Dynamic Arrays, Hash Maps, Queues & Big-O Lab" in preview.inner_text()
                 assert "start here" in preview.inner_text().lower()
+
+                stage_filter.locator("button", has_text="1. Beginner").click()
+                assert "In-Memory Key-Value Cache & TTL Store" in preview.inner_text()
 
                 stage_filter.locator("button", has_text="2. Intermediate").click()
                 assert "Rate Limiter & Circuit Breaker Library" in preview.inner_text()
 
                 stage_filter.locator("button", has_text="3. Advanced").click()
-                assert stage_filter.locator("button", has_text="3. Advanced").get_attribute("aria-pressed") == "true"
+                assert "Distributed Lease & Fencing-Token Job Scheduler" in preview.inner_text()
 
-                stage_filter.locator("button", has_text="1. Beginner").click()
-                assert "In-Memory Key-Value Cache & TTL Store" in preview.inner_text()
+                stage_filter.locator("button", has_text="0. First Principles").click()
+                assert "Dynamic Arrays, Hash Maps, Queues & Big-O Lab" in preview.inner_text()
             finally:
                 context.close()
 
@@ -1020,8 +1023,10 @@ def test_stage_progression_explorer_and_plain_english_docs(live_server: str) -> 
                 resp = nojs_page.goto(f"{live_server}/docs/tracks/01-core-sde", wait_until="load", timeout=20000)
                 assert resp is not None and resp.status == 200
                 track_text = nojs_page.locator("article.docs-prose").inner_text()
+                assert "Stage 0: First Principles" in track_text
                 assert "Stage 1: Beginner" in track_text
                 assert "Stage 2: Intermediate" in track_text
+                assert "Stage 3: Advanced" in track_text
 
                 resp2 = nojs_page.goto(
                     f"{live_server}/docs/concepts/token-bucket-rate-limiting",

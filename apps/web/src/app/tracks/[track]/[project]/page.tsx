@@ -95,8 +95,12 @@ export default async function ProjectOverviewPage({
     curriculum.sources.map((s) => [s.id, s])
   );
   const projectMap = new Map(curriculum.projects.map((p) => [p.id, p]));
-  const trackBeginnerId = track.projects.find((pid) => projectMap.get(pid)?.stage === "beginner");
-  const isStartHere = trackBeginnerId === project.id || (project.stage === "beginner" && project.builds_on.length === 0);
+  const trackStarterId =
+    track.projects.find((pid) => projectMap.get(pid)?.stage === "first_principles") ??
+    track.projects.find((pid) => projectMap.get(pid)?.stage === "beginner");
+  const isStartHere =
+    trackStarterId === project.id ||
+    (project.stage === "first_principles" && project.builds_on.length === 0);
   const projectUrl = canonicalUrl(`/tracks/${track.id}/${project.id}`);
   const projectJsonLd = {
     "@context": "https://schema.org",

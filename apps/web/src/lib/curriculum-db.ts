@@ -200,8 +200,14 @@ const VALID_SOURCE_TYPES = new Set<string>(["book", "rfc", "official_doc", "pape
 const VALID_RUNTIME_TIERS = new Set<string>(["wasm", "cloud_sandbox", "local_cli"]);
 const VALID_TRACK_STATUSES = new Set<string>(["active", "metadata_only"]);
 const VALID_DIFFICULTIES = new Set<string>(["foundation", "intermediate", "advanced"]);
-const VALID_STAGES = new Set<string>(["beginner", "intermediate", "advanced"]);
+const VALID_STAGES = new Set<string>([
+  "first_principles",
+  "beginner",
+  "intermediate",
+  "advanced",
+]);
 const STAGE_RANK: Record<CurriculumStage, number> = {
+  first_principles: 0,
   beginner: 1,
   intermediate: 2,
   advanced: 3,
@@ -238,6 +244,7 @@ export function mapDifficultyToStage(
   explicitStage?: string | null
 ): CurriculumStage {
   if (
+    explicitStage === "first_principles" ||
     explicitStage === "beginner" ||
     explicitStage === "intermediate" ||
     explicitStage === "advanced"

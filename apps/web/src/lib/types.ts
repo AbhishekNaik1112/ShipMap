@@ -2,7 +2,11 @@ export type SourceType = "book" | "rfc" | "official_doc" | "paper" | "codebase";
 export type RuntimeTier = "wasm" | "cloud_sandbox" | "local_cli";
 export type TrackStatus = "active" | "metadata_only";
 export type ProjectDifficulty = "foundation" | "intermediate" | "advanced";
-export type CurriculumStage = "beginner" | "intermediate" | "advanced";
+export type CurriculumStage =
+  | "first_principles"
+  | "beginner"
+  | "intermediate"
+  | "advanced";
 export type VerificationMode =
   | "unit_tests"
   | "contract_tests"

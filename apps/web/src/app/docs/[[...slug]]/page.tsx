@@ -306,6 +306,7 @@ export default async function DocsPage({ params }: DocsPageProps) {
             <h2>Active Projects by Stage</h2>
             {(
               [
+                { key: "first_principles", heading: "Stage 0: First Principles" },
                 { key: "beginner", heading: "Stage 1: Beginner" },
                 { key: "intermediate", heading: "Stage 2: Intermediate" },
                 { key: "advanced", heading: "Stage 3: Advanced" },

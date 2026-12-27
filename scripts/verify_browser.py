@@ -118,6 +118,8 @@ def ensure_local_sqlite_db() -> Path:
     schema_path = REPO_ROOT / "infra" / "d1" / "migrations" / "0001_shipmap_schema.sql"
     principles_schema_path = REPO_ROOT / "infra" / "d1" / "migrations" / "0002_principles.sql"
     principles_seed_path = REPO_ROOT / "infra" / "d1" / "seeds" / "0002_principles_seed.sql"
+    fp_schema_path = REPO_ROOT / "infra" / "d1" / "migrations" / "0003_first_principles_stage.sql"
+    fp_seed_path = REPO_ROOT / "infra" / "d1" / "seeds" / "0003_four_stage_curriculum_seed.sql"
     seed_sql_path = REPO_ROOT / "dist" / "shipmap_seed.sql"
 
     needs_seed = not db_path.exists()
@@ -126,7 +128,7 @@ def ensure_local_sqlite_db() -> Path:
             with sqlite3.connect(db_path) as conn:
                 count = conn.execute("SELECT COUNT(*) FROM projects").fetchone()[0]
                 p_count = conn.execute("SELECT COUNT(*) FROM principles").fetchone()[0]
-                if int(count) < 22 or int(p_count) < 20:
+                if int(count) < 42 or int(p_count) < 20:
                     needs_seed = True
         except sqlite3.Error:
             needs_seed = True
@@ -146,6 +148,8 @@ def ensure_local_sqlite_db() -> Path:
             conn.executescript(principles_schema_path.read_text(encoding="utf-8"))
             conn.executescript(seed_sql_path.read_text(encoding="utf-8"))
             conn.executescript(principles_seed_path.read_text(encoding="utf-8"))
+            conn.executescript(fp_schema_path.read_text(encoding="utf-8"))
+            conn.executescript(fp_seed_path.read_text(encoding="utf-8"))
     return db_path
 
 
@@ -639,9 +643,9 @@ def audit_interactive_explorer(browser: Browser, base_url: str, failures: list[C
                 )
             preview = page.locator("section[aria-label='Live exercise preview']")
             preview.wait_for(state="visible", timeout=5000)
-            if "CLI Task Runner & Resilient HTTP Client" not in preview.inner_text():
+            if "Bytes, Streams, Exit Codes & Git Objects From Scratch" not in preview.inner_text():
                 failures.append(
-                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 00 preview did not display cli-http-task-runner")
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 00 preview did not default to Stage 0 First Principles project")
                 )
 
             t05_btn = track_selector.locator("button", has_text="Gen AI Engineering")
@@ -650,9 +654,9 @@ def audit_interactive_explorer(browser: Browser, base_url: str, failures: list[C
                 failures.append(
                     CheckFailure("Explorer", "/", vp_label, "dark", "Track 05 button did not become aria-pressed=true")
                 )
-            if "Structured Prompt & JSON Output Validator" not in preview.inner_text():
+            if "Tokens, Cosine Embeddings & BM25 Math From Scratch" not in preview.inner_text():
                 failures.append(
-                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 05 preview did not default to Structured Prompt & JSON Output Validator")
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 05 preview did not default to Tokens, Cosine Embeddings & BM25 Math From Scratch")
                 )
 
             t01_btn = track_selector.locator("button", has_text="Core SDE / SWE")
@@ -663,18 +667,24 @@ def audit_interactive_explorer(browser: Browser, base_url: str, failures: list[C
                 )
             preview.wait_for(state="visible", timeout=5000)
             t01_preview_text = preview.inner_text()
-            if "In-Memory Key-Value Cache & TTL Store" not in t01_preview_text:
+            if "Dynamic Arrays, Hash Maps, Queues & Big-O Lab" not in t01_preview_text:
                 failures.append(
-                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 01 preview did not default to Stage 1 Beginner project In-Memory Key-Value Cache & TTL Store")
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 01 preview did not default to Stage 0 First Principles project Dynamic Arrays, Hash Maps, Queues & Big-O Lab")
                 )
             if "start here" not in t01_preview_text.lower():
                 failures.append(
-                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 01 Stage 1 Beginner preview missing Start Here badge")
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Track 01 Stage 0 preview missing Start Here badge")
                 )
 
-            # Stage Filter switches to Intermediate on Track 01 and resets cleanly
+            # Stage Filter switches across Beginner and Intermediate on Track 01 and resets cleanly
             stage_filter_section = page.locator("section[aria-label='Stage filter']")
             stage_filter_section.wait_for(state="visible", timeout=5000)
+            beg_btn = stage_filter_section.locator("button", has_text="1. Beginner")
+            beg_btn.click()
+            if "In-Memory Key-Value Cache & TTL Store" not in preview.inner_text():
+                failures.append(
+                    CheckFailure("Explorer", "/", vp_label, "dark", "Stage filter '1. Beginner' did not switch Track 01 preview to In-Memory Key-Value Cache & TTL Store")
+                )
             inter_btn = stage_filter_section.locator("button", has_text="2. Intermediate")
             inter_btn.click()
             if inter_btn.get_attribute("aria-pressed") != "true":
@@ -1260,16 +1270,17 @@ def audit_pure_docs_no_js(browser: Browser, base_url: str, failures: list[CheckF
 
                 page.goto(f"{base_url}/docs/tracks/01-core-sde", wait_until="load", timeout=20000)
                 t01_docs_text = page.locator("article.docs-prose").inner_text()
-                if "Stage 1: Beginner" not in t01_docs_text or "Stage 2: Intermediate" not in t01_docs_text:
-                    failures.append(
-                        CheckFailure(
-                            "NoJS-Stages",
-                            "/docs/tracks/01-core-sde",
-                            vp_label,
-                            "default",
-                            "Expected Stage 1: Beginner and Stage 2: Intermediate headings on JS-disabled track docs",
+                for stg_heading in ("Stage 0: First Principles", "Stage 1: Beginner", "Stage 2: Intermediate", "Stage 3: Advanced"):
+                    if stg_heading not in t01_docs_text:
+                        failures.append(
+                            CheckFailure(
+                                "NoJS-Stages",
+                                "/docs/tracks/01-core-sde",
+                                vp_label,
+                                "default",
+                                f"Missing '{stg_heading}' heading on JS-disabled track docs",
+                            )
                         )
-                    )
 
                 page.goto(f"{base_url}/docs/concepts/token-bucket-rate-limiting", wait_until="load", timeout=20000)
                 concept_docs_text = page.locator("article.docs-prose").inner_text()

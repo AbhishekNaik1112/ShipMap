@@ -79,6 +79,8 @@ jobs:
               conn.executescript(Path("infra/d1/migrations/0002_principles.sql").read_text(encoding="utf-8"))
               conn.executescript(Path("dist/shipmap_seed.sql").read_text(encoding="utf-8"))
               conn.executescript(Path("infra/d1/seeds/0002_principles_seed.sql").read_text(encoding="utf-8"))
+              conn.executescript(Path("infra/d1/migrations/0003_first_principles_stage.sql").read_text(encoding="utf-8"))
+              conn.executescript(Path("infra/d1/seeds/0003_four_stage_curriculum_seed.sql").read_text(encoding="utf-8"))
           print("Seeded dist/shipmap_local.db for CI build & Playwright verification.")
           PY
           echo "SHIPMAP_SQLITE_PATH=${{ github.workspace }}/dist/shipmap_local.db" >> "$GITHUB_ENV"

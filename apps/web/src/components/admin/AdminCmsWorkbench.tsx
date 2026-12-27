@@ -445,9 +445,10 @@ function StageSelector({
   testId?: string;
 }) {
   const options: Array<{ value: CurriculumStage; label: string }> = [
-    { value: "beginner", label: "Beginner" },
-    { value: "intermediate", label: "Intermediate" },
-    { value: "advanced", label: "Advanced" },
+    { value: "first_principles", label: "0. First Principles" },
+    { value: "beginner", label: "1. Beginner" },
+    { value: "intermediate", label: "2. Intermediate" },
+    { value: "advanced", label: "3. Advanced" },
   ];
 
   return (
@@ -659,11 +660,21 @@ export function AdminCmsWorkbench({
     snapshot.source !== "d1" && snapshot.source !== "sqlite";
 
   const stageCounts = useMemo(() => {
-    const projectCounts = { beginner: 0, intermediate: 0, advanced: 0 };
+    const projectCounts: Record<CurriculumStage, number> = {
+      first_principles: 0,
+      beginner: 0,
+      intermediate: 0,
+      advanced: 0,
+    };
     for (const p of snapshot.projects) {
       projectCounts[p.stage] = (projectCounts[p.stage] ?? 0) + 1;
     }
-    const exerciseCounts = { beginner: 0, intermediate: 0, advanced: 0 };
+    const exerciseCounts: Record<CurriculumStage, number> = {
+      first_principles: 0,
+      beginner: 0,
+      intermediate: 0,
+      advanced: 0,
+    };
     for (const e of snapshot.exercises) {
       exerciseCounts[e.stage] = (exerciseCounts[e.stage] ?? 0) + 1;
     }
@@ -1173,28 +1184,33 @@ export function AdminCmsWorkbench({
                 Stage Distribution
               </h2>
               <p className="mt-0.5 text-xs text-ink-secondary">
-                Stage classification across projects and exercises for
-                Beginner → Intermediate → Advanced progression.
+                Stage classification across projects and exercises for First
+                Principles → Beginner → Intermediate → Advanced progression.
               </p>
-              <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                {(["beginner", "intermediate", "advanced"] as const).map(
-                  (stage) => (
-                    <div
-                      key={stage}
-                      className="rounded-[6px] border border-hairline bg-canvas p-2.5"
-                    >
-                      <div className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-                        {stage}
-                      </div>
-                      <div className="mt-1.5 font-mono text-xs tabular-nums text-ink">
-                        {stageCounts.projectCounts[stage]} projects
-                      </div>
-                      <div className="font-mono text-xs tabular-nums text-ink-secondary">
-                        {stageCounts.exerciseCounts[stage]} exercises
-                      </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                {(
+                  [
+                    "first_principles",
+                    "beginner",
+                    "intermediate",
+                    "advanced",
+                  ] as const
+                ).map((stage) => (
+                  <div
+                    key={stage}
+                    className="rounded-[6px] border border-hairline bg-canvas p-2.5"
+                  >
+                    <div className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+                      {stage.replace("_", " ")}
                     </div>
-                  )
-                )}
+                    <div className="mt-1.5 font-mono text-xs tabular-nums text-ink">
+                      {stageCounts.projectCounts[stage]} projects
+                    </div>
+                    <div className="font-mono text-xs tabular-nums text-ink-secondary">
+                      {stageCounts.exerciseCounts[stage]} exercises
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 

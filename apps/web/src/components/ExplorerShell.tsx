@@ -70,6 +70,7 @@ export function ExplorerShell({ curriculum }: ExplorerShellProps) {
         : curriculum.projects.filter((p) => p.track_id === selectedTrackId);
     const counts: Record<StageFilter, number> = {
       all: scopeProjects.length,
+      first_principles: 0,
       beginner: 0,
       intermediate: 0,
       advanced: 0,
@@ -167,7 +168,9 @@ export function ExplorerShell({ curriculum }: ExplorerShellProps) {
       );
       const match =
         stageFilter === "all"
-          ? trackProjs.find((p) => p.stage === "beginner") ?? trackProjs[0]
+          ? trackProjs.find((p) => p.stage === "first_principles") ??
+            trackProjs.find((p) => p.stage === "beginner") ??
+            trackProjs[0]
           : trackProjs.find((p) => p.stage === stageFilter) ?? trackProjs[0];
       if (match) {
         setSelectedProjectId(match.id);
@@ -319,6 +322,7 @@ export function ExplorerShell({ curriculum }: ExplorerShellProps) {
         {(
           [
             { id: "all", label: "All Stages" },
+            { id: "first_principles", label: "0. First Principles" },
             { id: "beginner", label: "1. Beginner" },
             { id: "intermediate", label: "2. Intermediate" },
             { id: "advanced", label: "3. Advanced" },

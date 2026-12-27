@@ -1,4 +1,4 @@
-import { Flag, Layers, Sprout, Wrench } from "lucide-react";
+import { Compass, Flag, Layers, Sprout, Wrench } from "lucide-react";
 import type { CurriculumStage } from "@/lib/types";
 
 interface StageBadgeProps {
@@ -16,6 +16,13 @@ const STAGE_META: Record<
     className: string;
   }
 > = {
+  first_principles: {
+    label: "First Principles",
+    shortLabel: "0. First Principles",
+    stepPrefix: "Stage 0",
+    icon: Compass,
+    className: "border-hairline bg-canvas text-ink",
+  },
   beginner: {
     label: "Beginner",
     shortLabel: "1. Beginner",

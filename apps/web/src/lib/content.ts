@@ -15,6 +15,7 @@ import type {
 } from "./types";
 
 const STAGE_RANK: Record<CurriculumStage, number> = {
+  first_principles: 0,
   beginner: 1,
   intermediate: 2,
   advanced: 3,
@@ -25,6 +26,7 @@ export function resolveCurriculumStage(
   explicitStage?: unknown
 ): CurriculumStage {
   if (
+    explicitStage === "first_principles" ||
     explicitStage === "beginner" ||
     explicitStage === "intermediate" ||
     explicitStage === "advanced"

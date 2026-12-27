@@ -313,12 +313,44 @@ export function getRuntimeCapabilities(
   }
 
   if (
+    projectId === "fp-dom-layout-events" ||
+    projectId === "fp-forms-cookies-state-lifecycle" ||
+    projectId === "virtualized-collaborative-grid-performance" ||
+    projectId === "realtime-collaborative-workspace-sse"
+  ) {
+    return {
+      primary: "webcontainer",
+      supportsPyodide: false,
+      supportsPGlite: false,
+      supportsWebContainer: true,
+      supportsLocalCli: true,
+      requiredPythonPackages: [],
+    };
+  }
+
+  if (
     projectId === "kv-ttl-cache-store" ||
     projectId === "restful-notes-validation-api" ||
     projectId === "spec-repo-context-checklist" ||
     projectId === "golden-dataset-unit-grader" ||
     projectId === "risk-based-smoke-test-suite" ||
-    projectId === "container-health-config-metrics"
+    projectId === "container-health-config-metrics" ||
+    projectId === "fp-bytes-streams-git-objects" ||
+    projectId === "fp-data-structures-complexity" ||
+    projectId === "fp-http-routing-sql-basics" ||
+    projectId === "fp-tokens-embeddings-bm25" ||
+    projectId === "fp-specs-diffs-ast-gates" ||
+    projectId === "fp-metrics-calibration-stats" ||
+    projectId === "fp-assertions-boundaries-doubles" ||
+    projectId === "fp-processes-ports-dns-containers" ||
+    projectId === "structured-logging-observability-cli" ||
+    projectId === "distributed-config-feature-flag-engine" ||
+    projectId === "distributed-job-scheduler-raft-lease" ||
+    projectId === "multi-region-outbox-cqrs-ledger" ||
+    projectId === "production-genai-gateway-routing-guardrails" ||
+    projectId === "automated-codemod-migration-pipeline" ||
+    projectId === "chaos-fault-injection-slo-testbed" ||
+    projectId === "iac-secrets-rotation-observability-stack"
   ) {
     return {
       primary: "pyodide",
