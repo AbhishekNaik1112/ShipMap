@@ -16,6 +16,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import { CheckCircle2, CircleDashed, GitBranch } from "lucide-react";
+import { StageBadge, StartHereBadge } from "./StageBadge";
 import type { DagLayoutEdge, DagLayoutNode, DagNodePayload } from "@/lib/dag";
 
 interface CustomNodeData extends DagNodePayload {
@@ -69,6 +70,12 @@ function ShipMapNode({ data }: NodeProps<ShipMapFlowNode>) {
         <div className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug text-ink">
           {data.title}
         </div>
+        {data.stage || data.isStartHere ? (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+            {data.isStartHere ? <StartHereBadge /> : null}
+            {data.stage ? <StageBadge stage={data.stage} compact /> : null}
+          </div>
+        ) : null}
         <div className="mt-1.5 truncate font-mono text-[11px] tabular-nums text-ink-muted">
           {data.meta}
         </div>

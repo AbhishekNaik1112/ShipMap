@@ -2,11 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Network, Table2 } from "lucide-react";
-import { buildAllTracksDag, buildTrackDetailDag, type DagNodePayload } from "@/lib/dag";
+import {
+  buildAllTracksDag,
+  buildTrackDetailDag,
+  getStartHereProjectIds,
+  type DagNodePayload,
+  type StageFilter,
+} from "@/lib/dag";
 import { CurriculumTable, buildTableRows, type CurriculumRow } from "./CurriculumTable";
 import { ExercisePreviewPanel } from "./ExercisePreviewPanel";
 import { TrackDagCanvas } from "./TrackDagCanvas";
-import type { Concept, CurriculumData } from "@/lib/types";
+import type { Concept, CurriculumData, CurriculumStage } from "@/lib/types";
 
 interface ExplorerShellProps {
   curriculum: CurriculumData;
@@ -14,6 +20,7 @@ interface ExplorerShellProps {
 
 export function ExplorerShell({ curriculum }: ExplorerShellProps) {
   const [selectedTrackId, setSelectedTrackId] = useState<string>("all");
+  const [stageFilter, setStageFilter] = useState<StageFilter>("all");
   const [viewMode, setViewMode] = useState<"dag" | "table">("dag");
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
     curriculum.projects[0]?.id ?? ""
@@ -51,6 +58,28 @@ export function ExplorerShell({ curriculum }: ExplorerShellProps) {
     return map;
   }, [curriculum.concepts]);
 
+  const startHereIds = useMemo(
+    () => getStartHereProjectIds(curriculum.tracks, curriculum.projects),
+    [curriculum.projects, curriculum.tracks]
+  );
+
+  const stageCounts = useMemo(() => {
+    const scopeProjects =
+      selectedTrackId === "all"
+        ? curriculum.projects
+        : curriculum.projects.filter((p) => p.track_id === selectedTrackId);
+    const counts: Record<StageFilter, number> = {
+      all: scopeProjects.length,
+      beginner: 0,
+      intermediate: 0,
+      advanced: 0,
+    };
+    for (const p of scopeProjects) {
+      counts[p.stage] += 1;
+    }
+    return counts;
+  }, [curriculum.projects, selectedTrackId]);
+
   const activeTrack = useMemo(() => {
     if (selectedTrackId === "all") {
       const selectedProj = curriculum.projects.find(
@@ -70,11 +99,20 @@ export function ExplorerShell({ curriculum }: ExplorerShellProps) {
   const activeProject = useMemo(() => {
     if (activeTrack.status !== "active") return undefined;
     const bySelected = curriculum.projects.find(
-      (p) => p.id === selectedProjectId && p.track_id === activeTrack.id
+      (p) =>
+        p.id === selectedProjectId &&
+        p.track_id === activeTrack.id &&
+        (stageFilter === "all" || p.stage === stageFilter)
     );
     if (bySelected) return bySelected;
+    const byStage = curriculum.projects.find(
+      (p) =>
+        p.track_id === activeTrack.id &&
+        (stageFilter === "all" || p.stage === stageFilter)
+    );
+    if (byStage) return byStage;
     return curriculum.projects.find((p) => p.track_id === activeTrack.id);
-  }, [activeTrack, curriculum.projects, selectedProjectId]);
+  }, [activeTrack, curriculum.projects, selectedProjectId, stageFilter]);
 
   const activeExercises = useMemo(() => {
     if (!activeProject) return [];
@@ -85,15 +123,37 @@ export function ExplorerShell({ curriculum }: ExplorerShellProps) {
 
   const dagGraph = useMemo(() => {
     if (selectedTrackId === "all") {
-      return buildAllTracksDag(curriculum);
+      return buildAllTracksDag(curriculum, stageFilter);
     }
-    return buildTrackDetailDag(curriculum, activeTrack);
-  }, [activeTrack, curriculum, selectedTrackId]);
+    return buildTrackDetailDag(curriculum, activeTrack, stageFilter);
+  }, [activeTrack, curriculum, selectedTrackId, stageFilter]);
 
   const tableRows = useMemo(
-    () => buildTableRows(curriculum.tracks, curriculum.projects, selectedTrackId),
-    [curriculum.projects, curriculum.tracks, selectedTrackId]
+    () =>
+      buildTableRows(
+        curriculum.tracks,
+        curriculum.projects,
+        selectedTrackId,
+        stageFilter
+      ),
+    [curriculum.projects, curriculum.tracks, selectedTrackId, stageFilter]
   );
+
+  function handleSelectStage(nextStage: StageFilter) {
+    setStageFilter(nextStage);
+    const scopeProjects =
+      selectedTrackId === "all"
+        ? curriculum.projects
+        : curriculum.projects.filter((p) => p.track_id === selectedTrackId);
+    const match =
+      nextStage === "all"
+        ? scopeProjects[0]
+        : scopeProjects.find((p) => p.stage === nextStage);
+    if (match) {
+      setSelectedProjectId(match.id);
+      setSelectedExerciseSlug(match.exercises[0] ?? "");
+    }
+  }
 
   function handleSelectTrack(trackId: string) {
     setSelectedTrackId(trackId);
@@ -101,11 +161,17 @@ export function ExplorerShell({ curriculum }: ExplorerShellProps) {
       return;
     }
     const track = curriculum.tracks.find((t) => t.id === trackId);
-    if (track && track.projects[0]) {
-      const proj = curriculum.projects.find((p) => p.id === track.projects[0]);
-      if (proj) {
-        setSelectedProjectId(proj.id);
-        setSelectedExerciseSlug(proj.exercises[0] ?? "");
+    if (track && track.projects.length > 0) {
+      const trackProjs = curriculum.projects.filter(
+        (p) => p.track_id === track.id
+      );
+      const match =
+        stageFilter === "all"
+          ? trackProjs.find((p) => p.stage === "beginner") ?? trackProjs[0]
+          : trackProjs.find((p) => p.stage === stageFilter) ?? trackProjs[0];
+      if (match) {
+        setSelectedProjectId(match.id);
+        setSelectedExerciseSlug(match.exercises[0] ?? "");
       }
     }
   }
@@ -245,6 +311,41 @@ export function ExplorerShell({ curriculum }: ExplorerShellProps) {
         </div>
       </section>
 
+      {/* Stage Stepper / Filter */}
+      <section aria-label="Stage filter" className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          Stage:
+        </span>
+        {(
+          [
+            { id: "all", label: "All Stages" },
+            { id: "beginner", label: "1. Beginner" },
+            { id: "intermediate", label: "2. Intermediate" },
+            { id: "advanced", label: "3. Advanced" },
+          ] as Array<{ id: StageFilter; label: string }>
+        ).map((stageItem) => {
+          const isSelected = stageFilter === stageItem.id;
+          return (
+            <button
+              key={stageItem.id}
+              type="button"
+              onClick={() => handleSelectStage(stageItem.id)}
+              aria-pressed={isSelected}
+              className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors ${
+                isSelected
+                  ? "border-accent bg-accent-subtle text-accent"
+                  : "border-hairline bg-surface text-ink-secondary hover:border-border-strong hover:text-ink"
+              }`}
+            >
+              <span>{stageItem.label}</span>
+              <span className="rounded-[4px] border border-hairline bg-canvas px-1 py-0 font-mono text-[10px] tabular-nums text-ink-muted">
+                {stageCounts[stageItem.id as CurriculumStage | "all"]}
+              </span>
+            </button>
+          );
+        })}
+      </section>
+
       {/* Active View: React Flow DAG or High-Density Curriculum Table */}
       <section aria-label={viewMode === "dag" ? "Track dependency graph" : "Curriculum table"}>
         {viewMode === "dag" ? (
@@ -253,7 +354,7 @@ export function ExplorerShell({ curriculum }: ExplorerShellProps) {
             layoutEdges={dagGraph.edges}
             selectedId={selectedDagNodeId}
             onSelectNode={handleSelectDagNode}
-            graphKey={selectedTrackId}
+            graphKey={`${selectedTrackId}-${stageFilter}`}
           />
         ) : (
           <CurriculumTable
@@ -272,6 +373,7 @@ export function ExplorerShell({ curriculum }: ExplorerShellProps) {
         selectedExerciseSlug={selectedExerciseSlug}
         onSelectExercise={setSelectedExerciseSlug}
         conceptsById={conceptsById}
+        isStartHere={activeProject ? startHereIds.has(activeProject.id) : false}
       />
     </main>
   );

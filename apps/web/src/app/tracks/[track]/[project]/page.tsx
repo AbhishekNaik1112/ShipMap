@@ -13,10 +13,12 @@ import {
   FolderGit2,
   GitFork,
   Layers,
+  Lightbulb,
   ShieldAlert,
   Terminal,
 } from "lucide-react";
 import { ConceptQuizPreview } from "@/components/ConceptQuizPreview";
+import { StageBadge, StartHereBadge } from "@/components/StageBadge";
 import {
   formatRuntimeTier,
   getCurriculum,
@@ -90,6 +92,8 @@ export default async function ProjectOverviewPage({
     curriculum.sources.map((s) => [s.id, s])
   );
   const projectMap = new Map(curriculum.projects.map((p) => [p.id, p]));
+  const trackBeginnerId = track.projects.find((pid) => projectMap.get(pid)?.stage === "beginner");
+  const isStartHere = trackBeginnerId === project.id || (project.stage === "beginner" && project.builds_on.length === 0);
   const projectUrl = canonicalUrl(`/tracks/${track.id}/${project.id}`);
   const projectJsonLd = {
     "@context": "https://schema.org",
@@ -188,9 +192,8 @@ export default async function ProjectOverviewPage({
           <span className="rounded-[4px] border border-hairline bg-subtle px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-ink-secondary">
             TRACK {track.number}
           </span>
-          <span className="rounded-[4px] border border-accent/30 bg-accent-subtle px-2 py-0.5 font-mono text-[11px] font-medium uppercase text-accent">
-            {project.difficulty}
-          </span>
+          {isStartHere ? <StartHereBadge /> : null}
+          <StageBadge stage={project.stage} />
           <span className="rounded-[4px] border border-hairline bg-canvas px-2 py-0.5 font-mono text-[11px] text-ink-secondary">
             {formatRuntimeTier(project.runtime_tier)}
           </span>
@@ -199,6 +202,18 @@ export default async function ProjectOverviewPage({
         <h1 className="mt-2.5 text-2xl font-semibold tracking-tight text-ink">
           {project.title}
         </h1>
+
+        {project.plain_english_summary ? (
+          <div className="mt-3 rounded-[6px] border border-hairline bg-canvas p-3.5">
+            <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-accent">
+              <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>In Plain English</span>
+            </div>
+            <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
+              {project.plain_english_summary}
+            </p>
+          </div>
+        ) : null}
 
         <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-hairline py-2.5 font-mono text-xs tabular-nums text-ink-secondary">
           <span className="inline-flex items-center gap-1.5">
@@ -296,6 +311,7 @@ export default async function ProjectOverviewPage({
                     <span className="rounded-[4px] border border-hairline bg-subtle px-1.5 py-0.5 font-semibold text-ink">
                       EXERCISE {String(ex.order).padStart(2, "0")}
                     </span>
+                    <StageBadge stage={ex.stage} compact />
                     <span>{ex.estimated_minutes} min</span>
                     <span>·</span>
                     <span>{formatRuntimeTier(ex.runtime_tier)}</span>

@@ -5,6 +5,7 @@ import {
   BookOpen,
   ClipboardList,
   HelpCircle,
+  Lightbulb,
   MessageSquare,
   NotebookPen,
 } from "lucide-react";
@@ -16,10 +17,12 @@ import type {
 import { ConceptsTab } from "./ConceptsTab";
 import { DiscussionTab } from "./DiscussionTab";
 import { NotesTab } from "./NotesTab";
+import { PlainEnglishTab } from "./PlainEnglishTab";
 import { QuizTab } from "./QuizTab";
 import { TaskTab } from "./TaskTab";
 
 export type LeftPaneTab =
+  | "plain_english"
   | "task"
   | "concepts"
   | "quiz"
@@ -62,6 +65,7 @@ export function LeftSpecPane({
   );
 
   const tabs: TabDef[] = [
+    { id: "plain_english", label: "Plain English", icon: Lightbulb },
     { id: "task", label: "Task", icon: ClipboardList },
     {
       id: "concepts",
@@ -127,6 +131,15 @@ export function LeftSpecPane({
         aria-labelledby={`studio-left-tab-${activeTab}`}
         className="min-h-0 flex-1 overflow-y-auto p-3.5"
       >
+        {activeTab === "plain_english" ? (
+          <PlainEnglishTab
+            project={bundle.project}
+            exercise={bundle.exercise}
+            concepts={bundle.concepts}
+            onSwitchToTask={() => onTabChange("task")}
+          />
+        ) : null}
+
         {activeTab === "task" ? <TaskTab exercise={bundle.exercise} /> : null}
 
         {activeTab === "concepts" ? (

@@ -244,18 +244,26 @@ export async function GET(request: NextRequest) {
   const role = resolveUserRole(email, emailVerified, roles);
 
   if (isD1Configured()) {
-    const nowIso = new Date().toISOString();
-    await d1Execute(
-      `INSERT INTO auth_users (sub, email, name, picture, role, created_at, last_login_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(sub) DO UPDATE SET
-         email = COALESCE(excluded.email, auth_users.email),
-         name = COALESCE(excluded.name, auth_users.name),
-         picture = COALESCE(excluded.picture, auth_users.picture),
-         role = excluded.role,
-         last_login_at = excluded.last_login_at`,
-      [sub, email, name, picture, role, nowIso, nowIso]
-    );
+    try {
+      const nowIso = new Date().toISOString();
+      await d1Execute(
+        `INSERT INTO auth_users (sub, email, name, picture, role, created_at, last_login_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(sub) DO UPDATE SET
+           email = COALESCE(excluded.email, auth_users.email),
+           name = COALESCE(excluded.name, auth_users.name),
+           picture = COALESCE(excluded.picture, auth_users.picture),
+           role = excluded.role,
+           last_login_at = excluded.last_login_at`,
+        [sub, email, name, picture, role, nowIso, nowIso]
+      );
+    } catch {
+      const externalOrigin = new URL(redirectUri).origin;
+      const errUrl = new URL("/?auth_error=storage_unavailable", externalOrigin);
+      const errResponse = NextResponse.redirect(errUrl.toString(), 302);
+      clearTxCookie(errResponse, request);
+      return applyRateLimitHeaders(errResponse, rateLimit);
+    }
   }
 
   const nowMs = Date.now();

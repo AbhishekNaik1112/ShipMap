@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, BookText, Clock, Code2, Compass, Layers } from "lucide-react";
 import { ConceptChips } from "./ConceptChips";
+import { StageBadge, StartHereBadge } from "./StageBadge";
 import type { Concept, Exercise, Project, Track } from "@/lib/types";
 
 interface ExercisePreviewPanelProps {
@@ -12,6 +13,7 @@ interface ExercisePreviewPanelProps {
   selectedExerciseSlug: string;
   onSelectExercise: (slug: string) => void;
   conceptsById: Record<string, Concept>;
+  isStartHere?: boolean;
 }
 
 export function ExercisePreviewPanel({
@@ -21,6 +23,7 @@ export function ExercisePreviewPanel({
   selectedExerciseSlug,
   onSelectExercise,
   conceptsById,
+  isStartHere = false,
 }: ExercisePreviewPanelProps) {
   if (!project || exercises.length === 0) {
     return (
@@ -118,6 +121,8 @@ export function ExercisePreviewPanel({
             <span className="rounded-[4px] border border-hairline bg-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-ink-secondary">
               TRACK {track.number}
             </span>
+            <StageBadge stage={project.stage} />
+            {isStartHere && <StartHereBadge />}
             <span className="rounded-[4px] border border-accent/30 bg-accent-subtle px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent">
               {project.estimated_hours}h · {project.difficulty}
             </span>
@@ -126,7 +131,7 @@ export function ExercisePreviewPanel({
             {project.title}
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-ink-secondary sm:text-sm">
-            {project.first_pass}
+            {project.plain_english_summary || project.first_pass}
           </p>
         </div>
 

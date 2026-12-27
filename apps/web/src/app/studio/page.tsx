@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Terminal,
 } from "lucide-react";
+import { StageBadge } from "@/components/StageBadge";
 import { StudioIndexStatus } from "@/components/studio/StudioIndexStatus";
 import { getAllStudioIndexEntries } from "@/lib/studio-content";
 import type { RuntimeCapabilities } from "@/lib/studio-types";
@@ -151,6 +152,7 @@ export default function StudioIndexPage() {
                     <span className="rounded-[4px] border border-hairline bg-subtle px-1.5 py-0.5 font-semibold tabular-nums text-ink-secondary">
                       TRACK {track.number}
                     </span>
+                    <StageBadge stage={project.stage} />
                     <span className="rounded-[4px] border border-hairline bg-canvas px-1.5 py-0.5 uppercase text-ink-muted">
                       {project.difficulty}
                     </span>

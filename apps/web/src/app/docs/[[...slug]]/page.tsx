@@ -300,26 +300,40 @@ export default async function DocsPage({ params }: DocsPageProps) {
 
         {track.status === "active" ? (
           <>
-            <h2>Active Projects</h2>
-            <ul>
-              {track.projects.map((pid) => {
-                const proj = projectsById.get(pid);
-                if (!proj) return null;
-                return (
-                  <li key={pid}>
-                    <a href={`/docs/projects/${proj.id}`}>{proj.title}</a> (
-                    <span className="tabular-nums">
-                      {proj.estimated_hours}h
-                    </span>
-                    , {proj.difficulty},{" "}
-                    <code>{formatRuntimeTier(proj.runtime_tier)}</code>) —{" "}
-                    <a href={`/tracks/${proj.track_id}/${proj.id}`}>
-                      Interactive Overview
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
+            <h2>Active Projects by Stage</h2>
+            {(
+              [
+                { key: "beginner", heading: "Stage 1: Beginner" },
+                { key: "intermediate", heading: "Stage 2: Intermediate" },
+                { key: "advanced", heading: "Stage 3: Advanced" },
+              ] as const
+            ).map(({ key, heading }) => {
+              const stageProjects = track.projects
+                .map((pid) => projectsById.get(pid))
+                .filter((proj): proj is NonNullable<typeof proj> => Boolean(proj))
+                .filter((proj) => proj.stage === key);
+              if (stageProjects.length === 0) return null;
+              return (
+                <section key={key} aria-label={heading}>
+                  <h3>{heading}</h3>
+                  <ul>
+                    {stageProjects.map((proj) => (
+                      <li key={proj.id}>
+                        <a href={`/docs/projects/${proj.id}`}>{proj.title}</a> (
+                        <span className="tabular-nums">
+                          {proj.estimated_hours}h
+                        </span>
+                        , {proj.difficulty},{" "}
+                        <code>{formatRuntimeTier(proj.runtime_tier)}</code>) —{" "}
+                        <a href={`/tracks/${proj.track_id}/${proj.id}`}>
+                          Interactive Overview
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
           </>
         ) : (
           <>
@@ -396,7 +410,8 @@ export default async function DocsPage({ params }: DocsPageProps) {
           <a href={`/docs/tracks/${project.track_id}`}>
             {track ? `${track.number} — ${track.title}` : project.track_id}
           </a>{" "}
-          · Difficulty: <code>{project.difficulty}</code> · Est.:{" "}
+          · Stage: <code>{project.stage}</code> · Difficulty:{" "}
+          <code>{project.difficulty}</code> · Est.:{" "}
           <span className="tabular-nums">{project.estimated_hours}h</span> ·
           Tier: <code>{project.runtime_tier}</code>
         </p>
@@ -416,6 +431,13 @@ export default async function DocsPage({ params }: DocsPageProps) {
               );
             })}
           </p>
+        )}
+
+        {project.plain_english_summary && (
+          <section aria-label="In Plain English">
+            <h2>In Plain English</h2>
+            <p>{project.plain_english_summary}</p>
+          </section>
         )}
 
         <div dangerouslySetInnerHTML={{ __html: project.overview_html }} />
@@ -519,12 +541,32 @@ export default async function DocsPage({ params }: DocsPageProps) {
           <span className="tabular-nums">
             {String(exercise.order).padStart(2, "0")}
           </span>{" "}
-          · <span className="tabular-nums">{exercise.estimated_minutes}m</span>{" "}
+          · Stage: <code>{exercise.stage}</code> ·{" "}
+          <span className="tabular-nums">{exercise.estimated_minutes}m</span>{" "}
           · <code>{exercise.runtime_tier}</code> ·{" "}
           <a href={`/tracks/${project.track_id}/${project.id}`}>
             Interactive Project View
           </a>
         </p>
+
+        {exercise.layman_steps && exercise.layman_steps.length > 0 && (
+          <section aria-label="In Plain English (Step-by-Step)">
+            <h2>In Plain English (Step-by-Step)</h2>
+            <ol>
+              {exercise.layman_steps.map((step, idx) => (
+                <li key={`${idx}-${step.title}`}>
+                  <strong>{step.title}:</strong> {step.explanation}
+                  {step.analogy ? (
+                    <span>
+                      {" "}
+                      <em>(Analogy: {step.analogy})</em>
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
 
         <div dangerouslySetInnerHTML={{ __html: exercise.prompt_html }} />
 
@@ -662,6 +704,25 @@ export default async function DocsPage({ params }: DocsPageProps) {
         <p className="font-mono text-xs text-ink-muted">
           Tags: {concept.tags.map((t) => `#${t}`).join(" ")}
         </p>
+
+        {concept.layman_steps && concept.layman_steps.length > 0 && (
+          <section aria-label="In Plain English (Step-by-Step)">
+            <h2>In Plain English (Step-by-Step)</h2>
+            <ol>
+              {concept.layman_steps.map((step, idx) => (
+                <li key={`${idx}-${step.title}`}>
+                  <strong>{step.title}:</strong> {step.explanation}
+                  {step.analogy ? (
+                    <span>
+                      {" "}
+                      <em>(Analogy: {step.analogy})</em>
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
 
         <h2>Vetted Human Sources</h2>
         <ul>

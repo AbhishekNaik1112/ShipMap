@@ -39,7 +39,7 @@ export function GET() {
     const trackProjects = projectsByTrack.get(track.id) ?? [];
     for (const proj of trackProjects) {
       lines.push(
-        `- Project [${proj.title}](${canonicalUrl(`/tracks/${track.id}/${proj.id}`)}): ${proj.first_pass} (Pure Docs: ${canonicalUrl(`/docs/projects/${proj.id}`)}, Est: ${proj.estimated_hours}h, Tier: ${proj.runtime_tier})`
+        `- [${proj.stage.toUpperCase()}] [${proj.title}](${canonicalUrl(`/tracks/${track.id}/${proj.id}`)}): ${proj.plain_english_summary || proj.first_pass} (Pure Docs: ${canonicalUrl(`/docs/projects/${proj.id}`)}, Est: ${proj.estimated_hours}h, Tier: ${proj.runtime_tier})`
       );
     }
     lines.push("");

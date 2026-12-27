@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { ArrowUpRight, CheckCircle2, CircleDashed, Cpu, HardDrive, Terminal } from "lucide-react";
-import type { Project, RuntimeTier, Track } from "@/lib/types";
+import { StageBadge, StartHereBadge } from "./StageBadge";
+import { getStartHereProjectIds, type StageFilter } from "@/lib/dag";
+import type { CurriculumStage, Project, RuntimeTier, Track } from "@/lib/types";
 
 export interface CurriculumRow {
   id: string;
@@ -11,6 +13,8 @@ export interface CurriculumRow {
   title: string;
   trackId: string;
   projectId?: string;
+  stage?: CurriculumStage;
+  isStartHere?: boolean;
   prerequisites: string[];
   estimatedHoursLabel: string;
   exerciseCountLabel: string;
@@ -60,30 +64,36 @@ function RuntimeTierBadge({ tier }: { tier?: RuntimeTier }) {
 export function buildTableRows(
   tracks: Track[],
   projects: Project[],
-  selectedTrackId: string
+  selectedTrackId: string,
+  stageFilter: StageFilter = "all"
 ): CurriculumRow[] {
   const projectMap = new Map(projects.map((p) => [p.id, p]));
   const trackMap = new Map(tracks.map((t) => [t.id, t]));
+  const startHereIds = getStartHereProjectIds(tracks, projects);
 
   if (selectedTrackId === "all") {
-    const activeRows: CurriculumRow[] = projects.map((p) => {
-      const track = trackMap.get(p.track_id);
-      return {
-        id: p.id,
-        kind: "project",
-        code: track ? `T${track.number}` : p.track_id,
-        title: p.title,
-        trackId: p.track_id,
-        projectId: p.id,
-        prerequisites: p.builds_on.map((b) => projectMap.get(b)?.title ?? b),
-        estimatedHoursLabel: `${p.estimated_hours}h`,
-        exerciseCountLabel: `${p.exercises.length}`,
-        runtimeTier: p.runtime_tier,
-        statusLabel: "Active",
-        isActive: true,
-        href: `/tracks/${p.track_id}/${p.id}`,
-      };
-    });
+    const activeRows: CurriculumRow[] = projects
+      .filter((p) => stageFilter === "all" || p.stage === stageFilter)
+      .map((p) => {
+        const track = trackMap.get(p.track_id);
+        return {
+          id: p.id,
+          kind: "project",
+          code: track ? `T${track.number}` : p.track_id,
+          title: p.title,
+          trackId: p.track_id,
+          projectId: p.id,
+          stage: p.stage,
+          isStartHere: startHereIds.has(p.id),
+          prerequisites: p.builds_on.map((b) => projectMap.get(b)?.title ?? b),
+          estimatedHoursLabel: `${p.estimated_hours}h`,
+          exerciseCountLabel: `${p.exercises.length}`,
+          runtimeTier: p.runtime_tier,
+          statusLabel: "Active",
+          isActive: true,
+          href: `/tracks/${p.track_id}/${p.id}`,
+        };
+      });
 
     const metadataRows: CurriculumRow[] = tracks
       .filter((t) => t.status === "metadata_only")
@@ -110,7 +120,11 @@ export function buildTableRows(
 
   if (selectedTrack.status === "active") {
     return projects
-      .filter((p) => p.track_id === selectedTrack.id)
+      .filter(
+        (p) =>
+          p.track_id === selectedTrack.id &&
+          (stageFilter === "all" || p.stage === stageFilter)
+      )
       .map((p) => ({
         id: p.id,
         kind: "project",
@@ -118,6 +132,8 @@ export function buildTableRows(
         title: p.title,
         trackId: p.track_id,
         projectId: p.id,
+        stage: p.stage,
+        isStartHere: startHereIds.has(p.id),
         prerequisites: p.builds_on.map((b) => projectMap.get(b)?.title ?? b),
         estimatedHoursLabel: `${p.estimated_hours}h`,
         exerciseCountLabel: `${p.exercises.length}`,
@@ -158,6 +174,9 @@ export function CurriculumTable({
           <tr className="border-b border-hairline bg-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
             <th scope="col" className="px-3 py-2.5">
               Track / Deliverable
+            </th>
+            <th scope="col" className="hidden px-3 py-2.5 sm:table-cell">
+              Stage
             </th>
             <th scope="col" className="hidden px-3 py-2.5 md:table-cell">
               Prerequisites
@@ -201,16 +220,27 @@ export function CurriculumTable({
                       <span className="block font-medium text-ink group-hover:text-accent">
                         {row.title}
                       </span>
-                      <span className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted">
+                      <span className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-ink-muted">
                         {row.isActive ? (
                           <CheckCircle2 className="h-3 w-3 text-accent" aria-hidden="true" />
                         ) : (
                           <CircleDashed className="h-3 w-3 text-ink-muted" aria-hidden="true" />
                         )}
                         <span>{row.statusLabel}</span>
+                        {row.stage ? (
+                          <span className="sm:hidden">
+                            <StageBadge stage={row.stage} compact />
+                          </span>
+                        ) : null}
                       </span>
                     </span>
                   </button>
+                </td>
+                <td className="hidden px-3 py-2.5 align-top sm:table-cell">
+                  <div className="flex flex-wrap items-center gap-1">
+                    {row.stage ? <StageBadge stage={row.stage} compact /> : <span className="font-mono text-[11px] text-ink-muted">—</span>}
+                    {row.isStartHere ? <StartHereBadge /> : null}
+                  </div>
                 </td>
                 <td className="hidden px-3 py-2.5 align-top text-xs text-ink-secondary md:table-cell">
                   {row.prerequisites.length > 0

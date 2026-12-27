@@ -1,4 +1,6 @@
-import type { CurriculumData, Project, Track } from "./types";
+import type { CurriculumData, CurriculumStage, Project, Track } from "./types";
+
+export type StageFilter = "all" | CurriculumStage;
 
 export interface DagNodePayload {
   kind: "track" | "project" | "planned_project";
@@ -8,6 +10,8 @@ export interface DagNodePayload {
   statusLabel: string;
   isActive: boolean;
   isContext?: boolean;
+  stage?: CurriculumStage;
+  isStartHere?: boolean;
   meta: string;
   trackId: string;
   projectId?: string;
@@ -25,6 +29,24 @@ export interface DagLayoutEdge {
   target: string;
   animated?: boolean;
   label?: string;
+}
+
+export function getStartHereProjectIds(
+  tracks: Track[],
+  projects: Project[]
+): Set<string> {
+  const projectMap = new Map(projects.map((p) => [p.id, p]));
+  const startIds = new Set<string>();
+  for (const track of tracks) {
+    const ordered = track.projects
+      .map((id) => projectMap.get(id))
+      .filter((p): p is Project => Boolean(p));
+    const beginner = ordered.find((p) => p.stage === "beginner") ?? ordered[0];
+    if (beginner) {
+      startIds.add(beginner.id);
+    }
+  }
+  return startIds;
 }
 
 function computeTopologicalRanks(
@@ -56,21 +78,37 @@ function computeTopologicalRanks(
   return ranks;
 }
 
-export function buildAllTracksDag(data: CurriculumData): {
+export function buildAllTracksDag(
+  data: CurriculumData,
+  stageFilter: StageFilter = "all"
+): {
   nodes: DagLayoutNode[];
   edges: DagLayoutEdge[];
 } {
+  const matchingTracks =
+    stageFilter === "all"
+      ? data.tracks
+      : data.tracks.filter((track) =>
+          data.projects.some(
+            (p) => p.track_id === track.id && p.stage === stageFilter
+          )
+        );
+
+  const visibleTrackIds = new Set(matchingTracks.map((t) => t.id));
   const depsById = new Map<string, string[]>();
-  for (const t of data.tracks) {
-    depsById.set(t.id, t.builds_on_tracks);
+  for (const t of matchingTracks) {
+    depsById.set(
+      t.id,
+      t.builds_on_tracks.filter((dep) => visibleTrackIds.has(dep))
+    );
   }
   const ranks = computeTopologicalRanks(
-    data.tracks.map((t) => t.id),
+    matchingTracks.map((t) => t.id),
     depsById
   );
 
   const byRank = new Map<number, Track[]>();
-  for (const t of data.tracks) {
+  for (const t of matchingTracks) {
     const r = ranks.get(t.id) ?? 0;
     const list = byRank.get(r) ?? [];
     list.push(t);
@@ -78,7 +116,7 @@ export function buildAllTracksDag(data: CurriculumData): {
   }
 
   const colWidth = 280;
-  const rowHeight = 112;
+  const rowHeight = 122;
   const nodes: DagLayoutNode[] = [];
   const edges: DagLayoutEdge[] = [];
 
@@ -90,9 +128,15 @@ export function buildAllTracksDag(data: CurriculumData): {
     const yOffset = -totalHeight / 2;
 
     group.forEach((track, idx) => {
+      const stageProjects =
+        stageFilter === "all"
+          ? data.projects.filter((p) => p.track_id === track.id)
+          : data.projects.filter(
+              (p) => p.track_id === track.id && p.stage === stageFilter
+            );
       const projCount =
         track.status === "active"
-          ? `${track.projects.length} project${track.projects.length === 1 ? "" : "s"}`
+          ? `${stageProjects.length} project${stageProjects.length === 1 ? "" : "s"}`
           : `${track.planned_projects.length} planned`;
       nodes.push({
         id: track.id,
@@ -107,17 +151,20 @@ export function buildAllTracksDag(data: CurriculumData): {
           title: track.title,
           statusLabel: track.status === "active" ? "Active" : "Metadata",
           isActive: track.status === "active",
+          stage: stageFilter === "all" ? undefined : stageFilter,
           meta: `${projCount} · ${track.primary_stack.slice(0, 2).join(", ")}`,
           trackId: track.id,
         },
       });
 
       for (const depId of track.builds_on_tracks) {
-        edges.push({
-          id: `edge-${depId}->${track.id}`,
-          source: depId,
-          target: track.id,
-        });
+        if (visibleTrackIds.has(depId)) {
+          edges.push({
+            id: `edge-${depId}->${track.id}`,
+            source: depId,
+            target: track.id,
+          });
+        }
       }
     });
   }
@@ -127,7 +174,8 @@ export function buildAllTracksDag(data: CurriculumData): {
 
 export function buildTrackDetailDag(
   data: CurriculumData,
-  track: Track
+  track: Track,
+  stageFilter: StageFilter = "all"
 ): {
   nodes: DagLayoutNode[];
   edges: DagLayoutEdge[];
@@ -136,13 +184,22 @@ export function buildTrackDetailDag(
     const projectMap = new Map<string, Project>(
       data.projects.map((p) => [p.id, p])
     );
-    const trackProjects = data.projects.filter((p) => p.track_id === track.id);
+    const startHereIds = getStartHereProjectIds(data.tracks, data.projects);
+    const trackProjects = data.projects.filter(
+      (p) =>
+        p.track_id === track.id &&
+        (stageFilter === "all" || p.stage === stageFilter)
+    );
     const includedIds = new Set<string>(trackProjects.map((p) => p.id));
 
-    // Include direct prerequisite projects from other tracks for DAG context
+    // Include direct prerequisite projects when showing all stages or matching stage context
     for (const p of trackProjects) {
       for (const dep of p.builds_on) {
-        if (projectMap.has(dep)) {
+        const depProj = projectMap.get(dep);
+        if (
+          depProj &&
+          (stageFilter === "all" || depProj.stage === stageFilter)
+        ) {
           includedIds.add(dep);
         }
       }
@@ -173,7 +230,7 @@ export function buildTrackDetailDag(
     }
 
     const colWidth = 300;
-    const rowHeight = 120;
+    const rowHeight = 136;
     const nodes: DagLayoutNode[] = [];
     const edges: DagLayoutEdge[] = [];
 
@@ -194,11 +251,15 @@ export function buildTrackDetailDag(
           data: {
             kind: "project",
             id: proj.id,
-            code: isContext ? `PREREQ · ${proj.track_id.slice(0, 2)}` : proj.difficulty.toUpperCase(),
+            code: isContext
+              ? `PREREQ · ${proj.track_id.slice(0, 2)}`
+              : proj.stage.toUpperCase(),
             title: proj.title,
             statusLabel: isContext ? "Prerequisite" : `${proj.estimated_hours}h`,
             isActive: !isContext,
             isContext,
+            stage: proj.stage,
+            isStartHere: !isContext && startHereIds.has(proj.id),
             meta: `${proj.exercises.length} exercises · ${proj.stack.slice(0, 2).join(", ")}`,
             trackId: proj.track_id,
             projectId: proj.id,
@@ -220,7 +281,7 @@ export function buildTrackDetailDag(
     return { nodes, edges };
   }
 
-  // Metadata-only track: upstream tracks -> selected track -> planned projects
+  // Metadata-only track fallback
   const nodes: DagLayoutNode[] = [];
   const edges: DagLayoutEdge[] = [];
   const trackMap = new Map(data.tracks.map((t) => [t.id, t]));
