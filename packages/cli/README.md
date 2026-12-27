@@ -10,9 +10,11 @@ pip install -e "packages/cli[test]"
 
 ## Commands
 
+By default, `shipmap-cli` reads curriculum from `SHIPMAP_SQLITE_PATH` (or `dist/shipmap_local.db`, auto-seeded from `infra/d1/migrations/0001..0003` + `infra/d1/fixtures/ci_fixture.sql` when absent). Pass `--content-dir <path/to/sqlite.db>` to point at a custom SQLite database file.
+
 ```bash
 # List active tracks, projects, and exercises
-shipmap list [--track 01] [--tier local_cli] [--json] [--content-dir path/to/content]
+shipmap list [--track 01] [--tier local_cli] [--json] [--content-dir path/to/sqlite.db]
 
 # Initialize a local workspace from starter and official test files
 shipmap init <project> [exercise] [--dir path/to/workspace] [--force]

@@ -1,11 +1,11 @@
 # ShipMap — Delivery Plan
 
-**Current Execution Target:** **Phase 4 + Batch A/B/C Complete** (Stage-Wise Curriculum, Plain English Walkthroughs, Auth0 Login, Cloudflare D1 CMS, Tier 3 `shipmap-cli`, and Full 10-Track Rollout).
+**Current Execution Target:** **Phase 4 + Batches A–D Complete** (100% DB-Only Cloudflare D1, 4-Stage End-to-End First-Principles-to-Advanced Ladder, Engineering Principles Page, Auth0 Google Login, `/admin` CMS, Tier 3 `shipmap-cli`, and Zero-Data Git Repo).
 **Phase 1:** **Complete** (`main` at `06a4d65`, live on Vercel).
 **Phase 2:** **Complete** (`main` at `da1f169`, live on Vercel).
 **Phase 3:** **Complete** (`main` at `ba82b62`, live on Vercel).
-**Phase 4:** **Complete** (10 active tracks, 13 flagship projects, 39 exercises, `shipmap-cli`, and community contribution workflow).
-**Batches A, B & C:** **Complete** (Brand Favicon + SEO/AEO `/llms.txt`, Cloudflare D1 Curriculum & Auth0 Google Login + `/admin` CMS + Security/Rate-Limiting, and Stage-Wise 1→2→3 Beginner-to-Advanced Curriculum Expansion across 22 projects / 66 exercises / 69 concepts / 69 sources with `Plain English` walkthroughs).
+**Phase 4:** **Complete** (10 active tracks, `shipmap-cli`, and community contribution workflow).
+**Batches A–D:** **Complete** (Brand Favicon + SEO/AEO `/llms.txt`, Cloudflare D1 Curriculum & Auth0 Google Login + `/admin` CMS + Security/Rate-Limiting, Stampede-Proof Multi-Layer SWR/Watermark Cache + 100% DB-Only Frontend, `/principles` Page with 20 Core Principles, 4-Stage `First Principles -> Beginner -> Intermediate -> Advanced` Expansion across **42 projects / 126 exercises / 89 concepts / 75 sources**, and Zero-Data Repository Cleanup).
 
 ---
 
@@ -126,3 +126,8 @@
 ### DB-Only Frontend ("Dumb UI") & Multi-Layer Cache (Complete)
 - Removed all runtime YAML/disk curriculum fallbacks from `apps/web/src/lib/curriculum-db.ts` and migrated all 9 public routes + `RootLayout` to `apps/web/src/lib/curriculum-service.ts` (`d1-client.ts` -> Cloudflare D1 in production, `SHIPMAP_SQLITE_PATH` in local/CI builds).
 - Built `apps/web/src/lib/curriculum-cache.ts` + `scripts/test_curriculum_cache.mjs`: singleflight stampede coalescing, Stale-While-Revalidate (`60s` fresh / `300s` stale + ±10% jitter), lightweight D1 SQL freshness watermark check (avoids full table refetches when DB counts and `MAX(updated_at)` are unchanged), stale-if-error + `10s` error backoff, instant `/admin` mutation invalidation (`invalidateCurriculumCache()` + `revalidatePath("/", "layout")`), and `GET /api/curriculum/health` traceability endpoint.
+
+### Batch D: Engineering Principles, 4-Stage End-to-End Curriculum & Zero-Data Repo (Complete)
+- **DB-Backed Engineering Principles (`/principles`):** Added `infra/d1/migrations/0002_principles.sql` (`principles` table), `/principles` page + `PrinciplesDirectory` UI, D1 principles cache & `/admin` management covering **20 core software & distributed-systems principles** (`SOLID`, `DRY`, `KISS`, `YAGNI`, `CAP`, `Defense in Depth`, etc.).
+- **4-Stage End-to-End Ladder (`0003_first_principles_stage.sql`):** Expanded every track (`00`–`09`) with explicit `0. First Principles` (`first_principles`) projects starting from raw fundamentals before `1. Beginner`, `2. Intermediate`, and `3. Advanced`, bringing live Cloudflare D1 (`shipmap-db`) to **10 tracks, 42 projects, 126 exercises, 89 concepts, 75 sources, and 20 principles**.
+- **Option A Zero-Data Git Repository (`4cb3326` & `112465f`):** Removed static `content/` YAML/Markdown files, `infra/d1/seeds/`, and YAML sync/export scripts from Git; retained SQL migrations (`infra/d1/migrations/0001..0003`) plus a compact synthetic CI test fixture (`infra/d1/fixtures/ci_fixture.sql`) and repointed `apps/api`, `packages/cli`, `.github/workflows/ci.yml`, and Playwright verification directly to SQLite/D1.

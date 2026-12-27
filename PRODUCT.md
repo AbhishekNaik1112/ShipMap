@@ -12,29 +12,30 @@ ShipMap is a free, open-source, project-driven engineering roadmap for applied s
 2. **Applied AI & Transitioning Engineers:** Practicing engineers entering Gen AI, AI-First spec-driven coding, or Benchmark/Evaluation engineering with rigorous verification standards.
 3. **Specialization Up-Skillers:** Frontend, Backend, QA, and DevOps engineers expanding across adjacent stacks with concrete deliverables.
 
-## 3. Curriculum Taxonomy (10 Active Tracks · 22 Projects · 66 Exercises)
+## 3. Curriculum Taxonomy (10 Active Tracks · 42 Projects · 126 Exercises · 89 Concepts · 75 Sources · 20 Principles)
 
 | Track | Title | Current Status |
 | :--- | :--- | :--- |
-| `00` | Shared Engineering Foundation | Active (2 projects, 6 exercises) |
-| `01` | Core SDE / SWE | Active (2 projects, 6 exercises) |
-| `02` | Frontend Engineering | Active (2 projects, 6 exercises) |
-| `03` | Backend Engineering | Active (2 projects, 6 exercises) |
-| `04` | Fullstack Engineering | Active (2 projects, 6 exercises) |
-| `05` | Gen AI Engineering | Active (3 projects, 9 exercises) |
-| `06` | AI-First / AI Coding Engineering | Active (2 projects, 6 exercises) |
-| `07` | Benchmark & Evaluation Engineering | Active (3 projects, 9 exercises) |
-| `08` | QA / Automation QA (SDET) | Active (2 projects, 6 exercises) |
-| `09` | DevOps / SRE / Platform | Active (2 projects, 6 exercises) |
+| `00` | Shared Engineering Foundation | Active (4 projects, 12 exercises) |
+| `01` | Core SDE / SWE | Active (4 projects, 12 exercises) |
+| `02` | Frontend Engineering | Active (4 projects, 12 exercises) |
+| `03` | Backend Engineering | Active (4 projects, 12 exercises) |
+| `04` | Fullstack Engineering | Active (4 projects, 12 exercises) |
+| `05` | Gen AI Engineering | Active (5 projects, 15 exercises) |
+| `06` | AI-First / AI Coding Engineering | Active (4 projects, 12 exercises) |
+| `07` | Benchmark & Evaluation Engineering | Active (5 projects, 15 exercises) |
+| `08` | QA / Automation QA (SDET) | Active (4 projects, 12 exercises) |
+| `09` | DevOps / SRE / Platform | Active (4 projects, 12 exercises) |
 
-### 4-Tier Pedagogical Hierarchy & Stage-Wise Progression
+### 4-Tier Pedagogical Hierarchy & 4-Stage End-to-End Progression
 
-Every track progresses across explicit learner stages (**Stage 1: Beginner** `Start Here` -> **Stage 2: Intermediate** -> **Stage 3: Advanced**):
+Every track progresses end-to-end across four explicit learner stages (**Stage 0: First Principles** `Start from Scratch` -> **Stage 1: Beginner** -> **Stage 2: Intermediate** -> **Stage 3: Advanced**):
 
 1. **Track:** Career path forming a directed acyclic graph (DAG) of prerequisites.
 2. **Project:** Portfolio deliverable with `stage`, `plain_english_summary`, `Builds On`, `First Pass`, `Exercise Sequence`, `Final Capstone`, and `Read & Investigate` (guided reading of real open-source repos).
 3. **Exercise:** 1–3 hour atomic engineering step with `stage`, step-by-step `layman_steps` (`title`, `explanation`, optional everyday `analogy`) surfaced in the Studio `Plain English` tab and Pure Docs, problem statement, expected behavior, `Try First` mental-model prompts, `Explicit Scope Guardrails`, starter/test suites, and `Verification Spec`.
-4. **Concept:** Crisp 2–3 sentence definition, `layman_steps` intuition walkthroughs, 69 vetted authoritative human sources (with real ISBNs/RFCs/URLs), and a 3-question diagnostic quiz (`Expected Answer`, `Explanation`, `Common Misconception`) scheduled via FSRS-4.5 in `/review`.
+4. **Concept:** Crisp 2–3 sentence definition, `layman_steps` intuition walkthroughs, 75 vetted authoritative human sources (with real ISBNs/RFCs/URLs), and a 3-question diagnostic quiz (`Expected Answer`, `Explanation`, `Common Misconception`) across 89 concepts scheduled via FSRS-4.5 in `/review`.
+5. **Engineering Principles (`/principles`):** Dedicated DB-backed reference page surfacing 20 cross-cutting software engineering heuristics (`SOLID`, `DRY`, `KISS`, `YAGNI`, `CAP`, `Defense in Depth`, `Boy Scout Rule`, `Rule of Three`, `Separation of Concerns`, and more) with practical examples and anti-patterns.
 
 ## 4. Architecture, Focus Studio & Local-First Execution Model
 

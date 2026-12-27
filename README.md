@@ -29,10 +29,9 @@
 ## What's Shipped
 
 ### Phase 1 — Curriculum Schema, Explorer & Pure Docs
-- **Open-Source Curriculum (`content/`):** 10 tracks (`00`–`09`) with 7 active seed projects, 21 exercises (starter files + test suites), 24 concepts with 3-question diagnostic quizzes, and 34 vetted human-authored sources.
-- **Validation & Deterministic Exports:** Pydantic v2 schema/DAG validator (`scripts/validate_content.py`) and deterministic `shipmap-markdown.zip` / `shipmap-obsidian.zip` exporter (`[[wikilinks]]` included).
-- **ShipMap Explorer (`/`):** Interactive Track Selector, `⌘K` command search, React Flow dependency DAG + high-density Curriculum Table toggle, and selectable Exercise Preview (`R2 Composed` register).
-- **Project Overviews (`/tracks/[track]/[project]`):** `Builds On`, `First Pass`, `Exercise Sequence`, `Final Capstone`, `Read & Investigate` real codebase prompts, and ZIP downloads.
+- **4-Tier Curriculum Architecture:** 10 tracks (`00`–`09`), portfolio projects, atomic exercises (starter files + automated test suites), diagnostic concept quizzes, and vetted human-authored sources stored in SQL (`infra/d1/migrations/0001..0003`).
+- **ShipMap Explorer (`/`):** Interactive Track Selector, Stage Filter Stepper, `⌘K` command search, React Flow dependency DAG + high-density Curriculum Table toggle, and selectable Exercise Preview (`R2 Composed` register).
+- **Project Overviews (`/tracks/[track]/[project]`):** `Builds On`, `First Pass`, `Exercise Sequence`, `Final Capstone`, and `Read & Investigate` real codebase prompts.
 - **Pure Docs (`/docs/*`):** Zero-JS-required documentation mode (`R1 Utility` register) with native `<details>` quiz reveals, Newsreader serif reading toggle, and `@media print` styles.
 - **Anti-Slop & Contrast CI:** W3C DTCG OKLCH tokens compiled to Tailwind CSS v4, automated WCAG 2.x + APCA contrast checks, `impeccable` SARIF scan, and 4-viewport Playwright verification.
 
@@ -55,7 +54,7 @@
 - **Studio Discussion Tab:** Per-exercise Q&A threads, spoiler-gated `"Show Your Implementation"` showcase toggle, and upvotes persisted locally in Dexie or synced to `/api/v1` when signed in.
 
 ### Phase 4 — Tier 3 `shipmap-cli`, Full 10-Track Curriculum & Community Workflow
-- **All 10 Tracks Active (`00`–`09`):** Expanded from 4 seed tracks to all 10 active tracks covering Core SDE, Frontend, Backend, Fullstack, Gen AI, AI-First Coding, Benchmark/Eval Engineering, QA/SDET, and DevOps/SRE—each backed by 3-item diagnostic quizzes and vetted human-authored sources (`content/sources/books.yaml`).
+- **All 10 Tracks Active (`00`–`09`):** Expanded from 4 seed tracks to all 10 active tracks covering Core SDE, Frontend, Backend, Fullstack, Gen AI, AI-First Coding, Benchmark/Eval Engineering, QA/SDET, and DevOps/SRE—each backed by 3-item diagnostic quizzes and vetted human-authored sources.
 - **Tier 3 Local CLI (`packages/cli/` — `shipmap-cli`):** Installable Python CLI (`shipmap list`, `shipmap init`, `shipmap test`/`verify`, `shipmap submit`) supporting `pytest`, `node --test`, Docker, Playwright, k6, and local LLM eval harnesses with deterministic `test_suite_hash` tamper checks and HMAC-SHA256 signed receipt verification against `/api/v1/cli/verify`.
 - **Community Contribution Workflow:** Added [`CONTRIBUTING.md`](./CONTRIBUTING.md), PR checklist (`.github/PULL_REQUEST_TEMPLATE.md`), and Curriculum Proposal issue form (`.github/ISSUE_TEMPLATE/curriculum-proposal.yml`) enforcing the 4-tier schema, source vetting, and CI verification gates.
 

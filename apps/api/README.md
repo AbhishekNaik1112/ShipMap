@@ -18,6 +18,7 @@ uv pip install --python .venv/Scripts/python.exe -e "apps/api[test]"
 ## Environment Variables
 
 - `DATABASE_URL`: Defaults to `sqlite+aiosqlite:///./shipmap_dev.db`. Set `postgresql+asyncpg://user:pass@host:5432/shipmap` for PostgreSQL 16.
+- `SHIPMAP_SQLITE_PATH`: Path to the curriculum SQLite database (defaults to `dist/shipmap_local.db`, auto-seeded from `infra/d1/migrations/0001..0003` + `infra/d1/fixtures/ci_fixture.sql` if absent).
 - `REDIS_URL`: Optional. Uses async-safe in-memory TTL + sliding-window fallback when unset.
 - `SECRET_KEY`: HMAC-SHA256 signing key for `shipmap_session` cookies.
 - `CLI_RECEIPT_SECRET`: HMAC-SHA256 verification key for `shipmap-cli` receipts.

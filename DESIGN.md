@@ -5,18 +5,19 @@ Every visual and structural decision in ShipMap must answer one question: *"Was 
 ## 1. Surface Expression Registers
 
 ### `R2 Composed` — ShipMap Explorer (`/`)
-- Opens directly with a plain-language thesis statement paired with the live interactive **Track Selector**, **Stage Filter Stepper** (`All Stages`, `1. Beginner`, `2. Intermediate`, `3. Advanced`), **Dual View Toggle** (React Flow DAG + Curriculum Table with `StageBadge` / `Start Here` indicators), and **Selectable Exercise Preview**.
+- Opens directly with a plain-language thesis statement paired with the live interactive **Track Selector**, **Stage Filter Stepper** (`All Stages`, `0. First Principles`, `1. Beginner`, `2. Intermediate`, `3. Advanced`), **Dual View Toggle** (React Flow DAG + Curriculum Table with `StageBadge` / `Start from Scratch` indicators), and **Selectable Exercise Preview**.
 - **Explicitly Banned on `/`:**
   - Centered generic SaaS hero with marketing pill badge
   - 3-card feature grid or 4-KPI stat banner
   - Decorative charts, abstract gradient blobs, or fake logos/testimonials
   - Marketing filler headlines
 
-### `R1 Utility` — Project Overview, Pure Docs (`/docs/*`), Studio (`/studio/*`), Review (`/review`) & Admin (`/admin`)
+### `R1 Utility` — Project Overview, Pure Docs (`/docs/*`), Principles (`/principles`), Studio (`/studio/*`), Review (`/review`) & Admin (`/admin`)
 - Dense, calm, task-first interfaces with solid surfaces and hairline `1px` borders (plus unified vector brand mark in `apps/web/src/app/icon.svg` & `SiteHeader.tsx`).
 - Focus Studio's `LeftSpecPane` places the `Plain English` walkthrough tab first while keeping `Task` selected by default.
 - Stable pane geometry, direct technical labels, and `tabular-nums` on all numeric metrics (hours, minutes, counts, order indices).
-- `/docs/*` renders Stage 1/2/3 groupings and `In Plain English (Step-by-Step)` sections and must remain 100% functional, navigable, and readable with **JavaScript disabled**, including native `<details>` quiz disclosures, native `<details>` mobile navigation, and CSS `:has(#docs-serif-toggle:checked)` serif reading mode.
+- `/docs/*` renders Stage `0`/`1`/`2`/`3` groupings and `In Plain English (Step-by-Step)` sections and must remain 100% functional, navigable, and readable with **JavaScript disabled**, including native `<details>` quiz disclosures, native `<details>` mobile navigation, and CSS `:has(#docs-serif-toggle:checked)` serif reading mode.
+- `/principles` renders DB-backed engineering principles grouped by domain with actionable guidance and common anti-patterns.
 
 ## 2. Color System (W3C DTCG OKLCH)
 

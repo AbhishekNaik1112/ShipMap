@@ -12,7 +12,7 @@ Every contribution must honor ShipMap's core contract ([`PRODUCT.md`](./PRODUCT.
 ## 1. Curriculum Scope & Guardrails
 
 - **In Scope (Tracks `00`–`09`):** Applied software engineering, frontend, backend, fullstack, Gen AI engineering, AI-first spec-driven coding, benchmark & evaluation engineering, QA/SDET, and DevOps/SRE.
-- **Strictly Out of Scope:** OS kernels, device drivers, bare-metal firmware, x86/ARM assembly, bootloaders, custom memory allocators, and compiler backend codegen (enforced by `scripts/validate_content.py`).
+- **Strictly Out of Scope:** OS kernels, device drivers, bare-metal firmware, x86/ARM assembly, bootloaders, custom memory allocators, and compiler backend codegen (enforced by `/api/admin/validate` and schema/test checks).
 - **Forbidden Content:**
   - Placeholder markers (`TBD`, `FIXME`, `TODO`, `TODO:`, `lorem ipsum`, `coming soon`, `[placeholder]`, `insert ... here`).
   - AI tutor chat interfaces or synthetic/hallucinated citations.
@@ -21,32 +21,33 @@ Every contribution must honor ShipMap's core contract ([`PRODUCT.md`](./PRODUCT.
 
 ---
 
-## 2. 4-Tier Curriculum Hierarchy & Schema
+## 2. 4-Tier Curriculum Hierarchy & DB Schema
 
-**Live Content Management:** Authorized maintainers manage Tracks, Projects, Exercises (starter/test code), Concepts, and Sources directly in Cloudflare D1 via the **`/admin` CMS** without editing `.yaml` files manually. The `content/` tree remains the open-source CC BY 4.0 seed archive & CLI/ZIP reference validated by `scripts/content_models.py` (Pydantic v2) and `scripts/validate_content.py`.
+**Database-Driven Content Management (Zero-Data Repo):** Live Tracks, Projects, Exercises (starter/test code), Concepts, Sources, and Engineering Principles live in **Cloudflare D1** (`shipmap-db`, defined in `infra/d1/migrations/0001..0003`) and are managed directly via the **`/admin` CMS** (`apps/web/src/app/admin`). Raw `.yaml` curriculum files and production seed dumps are intentionally excluded from Git; local builds, FastAPI, `shipmap-cli`, and CI tests use the compact synthetic fixture at `infra/d1/fixtures/ci_fixture.sql`.
 
-1. **Track (`content/tracks/<track-id>.yaml` -> `tracks` table)**
-   - Numbered `00` through `09`, lowercase kebab-case `id` matching the filename.
+1. **Track (`tracks` table)**
+   - Numbered `00` through `09`, lowercase kebab-case `id`.
    - Forms a strict DAG via `builds_on_tracks` (zero cycles).
-   - Active tracks (`status: active`) list `projects: [...]`; all 10 ShipMap tracks are active.
-2. **Project (`content/projects/<project-slug>/project.yaml` + `overview.md` -> `projects` table)**
-   - Portfolio-grade deliverable with `track_id`, `stage` (`beginner` | `intermediate` | `advanced`), `difficulty` (`foundation` | `intermediate` | `advanced`), `plain_english_summary` (clear plain-English takeaway for learners), `estimated_hours`, `runtime_tier` (`wasm` | `cloud_sandbox` | `local_cli`), `stack`, `builds_on` (strict DAG of project IDs), `first_pass`, `final_capstone`, `read_and_investigate` (pointing to real public GitHub codebases + exact paths + focus questions), and at least 3 sequential `exercises`.
-3. **Exercise (`content/projects/<project-slug>/exercises/<exercise-slug>/` -> `exercises` table)**
-   - Contains `exercise.yaml`, `prompt.md`, `starter/`, and `tests/`.
-   - `exercise.yaml` specifies `id` (`<project-slug>/<exercise-slug>`), `slug`, `order` (`>= 1`), `stage` (`beginner` | `intermediate` | `advanced`), `layman_steps` (3–5 beginner-friendly `title`, `explanation`, and optional everyday `analogy` items), `estimated_minutes`, `runtime_tier`, `concepts` (3–5 concept IDs), `try_first` (1–3 mental-model prompts), `scope_guardrails`, `verification_spec` (`mode`, `command`, `rubric`), `starter_files`, `test_files`, and `license: CC-BY-4.0`.
-   - Starter code should compile/parse cleanly (`ast.parse` for Python, TypeScript parser for `.ts`/`.tsx`, JSON/YAML parsers) and fail tests deliberately until the learner implements the solution.
+   - Active tracks (`status = 'active'`) order projects across four stages (`first_principles`, `beginner`, `intermediate`, `advanced`).
+2. **Project (`projects` table)**
+   - Portfolio-grade deliverable with `track_id`, `stage` (`first_principles` | `beginner` | `intermediate` | `advanced`), `difficulty` (`foundation` | `intermediate` | `advanced`), `plain_english_summary` (clear plain-English takeaway for learners), `estimated_hours`, `runtime_tier` (`wasm` | `cloud_sandbox` | `local_cli`), `stack`, `builds_on` (strict DAG of project IDs), `first_pass`, `final_capstone`, `read_and_investigate` (pointing to real public GitHub codebases + exact paths + focus questions), and at least 3 sequential `exercises`.
+3. **Exercise (`exercises` table)**
+   - Specifies `id` (`<project-slug>/<exercise-slug>`), `slug`, `order_index` (`>= 1`), `stage` (`first_principles` | `beginner` | `intermediate` | `advanced`), `layman_steps` (3–5 beginner-friendly `title`, `explanation`, and optional everyday `analogy` items), `estimated_minutes`, `runtime_tier`, `concepts` (concept IDs), `try_first` (mental-model prompts), `scope_guardrails`, `verification_spec` (`mode`, `command`, `rubric`), `starter_files_json`, and `test_files_json`.
+   - Starter code must compile/parse cleanly (`ast.parse` for Python, TypeScript parser for `.ts`/`.tsx`, JSON/SQL parsers) and fail tests deliberately until the learner implements the solution.
    - **Browser WASM Compatibility:** For `pyodide` exercises, keep starter and test files compatible with Python stdlib + `pytest` (or `pydantic`/`sqlite3` where declared in `apps/web/src/lib/studio-content.ts`). For `webcontainer` TypeScript exercises, use Node 22 erasable TypeScript syntax (no `enum`, `namespace`, or parameter properties), explicit `.ts` relative import specifiers, and `node:test` / `node:assert/strict`.
-4. **Concept (`content/concepts/<concept-slug>.yaml` -> `concepts` table)**
-   - `id` matching `<concept-slug>`, `title`, `license: CC-BY-4.0`, `definition` (40–650 characters), `layman_steps` (plain-English steps + optional analogies), `tags`, `sources` (1+ references into `sources`), and `quiz` (**exactly 3** items).
+4. **Concept (`concepts` table)**
+   - `id` matching `<concept-slug>`, `title`, `definition` (40–650 characters), `layman_steps` (plain-English steps + optional analogies), `tags`, `sources` (references into `sources`), and `quiz` (**3** items per concept).
    - Each quiz item requires a globally unique kebab-case `id`, `question` (>= 15 chars), `expected_answer` (>= 15 chars), `explanation` (>= 15 chars), and `common_misconception` (>= 15 chars).
+5. **Engineering Principle (`principles` table)**
+   - Cross-cutting engineering heuristics (`SOLID`, `DRY`, `KISS`, `CAP`, `Defense in Depth`, etc.) surfaced on `/principles` with domain grouping, practical examples, and anti-patterns.
 
 ---
 
-## 3. Vetting Real Human-Authored Sources (`content/sources/books.yaml`)
+## 3. Vetting Real Human-Authored Sources (`sources` table)
 
-Every citation in `content/sources/books.yaml` must be a real, independently verifiable human-authored reference:
+Every citation in the `sources` table must be a real, independently verifiable human-authored reference:
 
-- **`book`**: Must include real `authors`, `year`, `publisher`, a valid **ISBN-10 or ISBN-13 checksum** (`is_valid_isbn`), and an `https://` publisher/official URL.
+- **`book`**: Must include real `authors`, `year`, `publisher`, a valid **ISBN-10 or ISBN-13 checksum**, and an `https://` publisher/official URL.
 - **`rfc` / `official_doc` / `paper` / `codebase`**: Must include real `authors` (or standards body/maintainers), `year`, and an `https://` canonical URL (e.g., `https://datatracker.ietf.org/...`, `https://github.com/...`, official specification docs, or arXiv/conference papers).
 - Never invent ISBNs, publication years, chapter numbers, or URLs.
 
@@ -56,18 +57,20 @@ Every citation in `content/sources/books.yaml` must be a real, independently ver
 
 Run these gates from the repository root (`ShipMap/`):
 
-### A. Curriculum Validation & Deterministic Exports
+### A. Seed Local SQLite Fixture & Validate Schema / Security / Cache
 
-```bash
-python scripts/validate_content.py
-python scripts/export_content.py --verify
+```powershell
+mkdir -Force dist
+python -c "import sqlite3; from pathlib import Path; c=sqlite3.connect('dist/shipmap_local.db'); [c.executescript(Path(p).read_text(encoding='utf-8')) for p in ('infra/d1/migrations/0001_shipmap_schema.sql','infra/d1/migrations/0002_principles.sql','infra/d1/migrations/0003_first_principles_stage.sql','infra/d1/fixtures/ci_fixture.sql')]"
+$env:SHIPMAP_SQLITE_PATH = "$PWD\dist\shipmap_local.db"
+
+node --test scripts/test_curriculum_cache.mjs
+node --test scripts/test_batch_b_security.mjs
 ```
-
-If you added or modified `content/`, commit the regenerated deterministic archives in `apps/web/public/exports/shipmap-markdown.zip` and `apps/web/public/exports/shipmap-obsidian.zip`.
 
 ### B. Verify Exercises Locally with `shipmap-cli`
 
-Install the CLI companion and verify any new or modified exercises end-to-end:
+Install the CLI companion and verify exercises against the seeded SQLite fixture (`SHIPMAP_SQLITE_PATH`):
 
 ```bash
 pip install -e "packages/cli[test]"
@@ -91,18 +94,10 @@ npx --no-install impeccable detect --sarif apps/web/src/
 
 All semantic color pairs must remain within sRGB gamut and pass WCAG 2.x + APCA contrast thresholds, and `impeccable` must report `0` blocking P0/P1 findings.
 
-### D. Web Build, Cache/Security Tests, Python Tests & Playwright Browser Audit
-
-Since the web frontend is 100% database-driven, seed a local SQLite database (`dist/shipmap_local.db`) before running the Next.js build when Cloudflare D1 env vars are not set:
+### D. Python API/CLI Tests, Web Build & Playwright Browser Audit
 
 ```bash
-python scripts/sync_d1_content.py --generate-sql dist/shipmap_seed.sql
-python -c "import sqlite3; from pathlib import Path; c=sqlite3.connect('dist/shipmap_local.db'); c.executescript(Path('infra/d1/migrations/0001_shipmap_schema.sql').read_text()); c.executescript(Path('dist/shipmap_seed.sql').read_text())"
-export SHIPMAP_SQLITE_PATH="$PWD/dist/shipmap_local.db"
-
-node --test scripts/test_curriculum_cache.mjs
-node --test scripts/test_batch_b_security.mjs
-pytest tests/test_tokens.py tests/test_content.py tests/test_exports.py tests/test_studio_content.py tests/test_api.py tests/test_cli.py tests/test_d1_sync.py
+pytest tests/test_tokens.py tests/test_api.py tests/test_cli.py
 npm --prefix apps/web ci
 npm --prefix apps/web run typecheck
 npm --prefix apps/web run lint
@@ -110,11 +105,11 @@ npm --prefix apps/web run build
 pytest tests/test_browser.py
 ```
 
-If you add a new project or exercise and want it runnable in Focus Studio's browser runtimes, register its capabilities in `apps/web/src/lib/studio-content.ts` (`getRuntimeCapabilities`) and update `tests/test_studio_content.py`.
+If you change SQL schema (`infra/d1/migrations/`) or runtime exercise capabilities (`apps/web/src/lib/studio-content.ts`), update `infra/d1/fixtures/ci_fixture.sql` so CI and offline tests stay in sync.
 
 ---
 
 ## 5. Licensing
 
-- Contributions under `content/` are licensed under **[Creative Commons Attribution 4.0 International (CC BY 4.0)](./content/LICENSE)**.
+- Curriculum content and DB schema definitions are licensed under **[Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)**.
 - Platform code (`apps/`, `packages/`, `scripts/`, `tests/`) is licensed under the **MIT License**.
