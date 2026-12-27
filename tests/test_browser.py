@@ -758,6 +758,7 @@ def test_daily_review_keyboard_shortcuts_ime_guard_and_all_ratings(live_server: 
 
             # Rate 4 consecutive cards with keys 1, 2, 3, 4 and verify IndexedDB persistence across reload
             for idx, key in enumerate(("1", "2", "3", "4"), start=1):
+                expect(page.locator(f"[data-testid='review-rate-{key}']")).to_be_enabled(timeout=5000)
                 page.keyboard.press(key)
                 expect(page.locator("[data-testid='review-reviewed-count']")).to_have_text(
                     str(idx), timeout=5000

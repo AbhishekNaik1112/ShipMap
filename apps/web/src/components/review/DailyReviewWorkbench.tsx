@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -97,6 +97,7 @@ export function DailyReviewWorkbench({
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [hasSession, setHasSession] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
   const storedCards = useLiveQuery(
@@ -231,7 +232,8 @@ export function DailyReviewWorkbench({
 
   const handleRate = useCallback(
     async (rating: FsrsRating) => {
-      if (!activeEntry || isSubmitting) return;
+      if (!activeEntry || isSubmittingRef.current) return;
+      isSubmittingRef.current = true;
       setIsSubmitting(true);
       setSyncNotice(null);
       const reviewTime = Date.now();
@@ -258,10 +260,11 @@ export function DailyReviewWorkbench({
             });
         }
       } finally {
+        isSubmittingRef.current = false;
         setIsSubmitting(false);
       }
     },
-    [activeEntry, isSubmitting, apiConfigured]
+    [activeEntry, apiConfigured]
   );
 
   // Keyboard shortcuts: Space to reveal, 1-4 to rate (IME & input safe)
