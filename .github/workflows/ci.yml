@@ -61,8 +61,25 @@ jobs:
       - name: "Gate 5: Run Python unit, content, studio, D1 sync, FastAPI & CLI tests"
         run: pytest tests/test_tokens.py tests/test_content.py tests/test_exports.py tests/test_studio_content.py tests/test_api.py tests/test_cli.py tests/test_d1_sync.py
 
-      - name: "Gate 6: Run Batch B security, Auth0, sync & admin unit tests"
-        run: node --test scripts/test_batch_b_security.mjs
+      - name: "Gate 6: Run curriculum cache, security, Auth0, sync & admin unit tests"
+        run: |
+          node --test scripts/test_curriculum_cache.mjs
+          node --test scripts/test_batch_b_security.mjs
+
+      - name: "Seed local SQLite curriculum database for DB-only Next.js build"
+        run: |
+          python scripts/sync_d1_content.py --generate-sql dist/shipmap_seed.sql
+          python - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          db_path = Path("dist/shipmap_local.db")
+          db_path.unlink(missing_ok=True)
+          with sqlite3.connect(db_path) as conn:
+              conn.executescript(Path("infra/d1/migrations/0001_shipmap_schema.sql").read_text(encoding="utf-8"))
+              conn.executescript(Path("dist/shipmap_seed.sql").read_text(encoding="utf-8"))
+          print("Seeded dist/shipmap_local.db for CI build & Playwright verification.")
+          PY
+          echo "SHIPMAP_SQLITE_PATH=${{ github.workspace }}/dist/shipmap_local.db" >> "$GITHUB_ENV"
 
       - name: "Gate 7: Typecheck web app"
         run: npm --prefix apps/web run typecheck
@@ -121,9 +138,7 @@ jobs:
           PY
 
       - name: "Gate 11: Playwright browser verification & E2E tests"
-        run: |
-          python scripts/verify_browser.py --start-server
-          pytest tests/test_browser.py
+        run: pytest tests/test_browser.py
 
       - name: Upload impeccable SARIF artifact
         if: always()

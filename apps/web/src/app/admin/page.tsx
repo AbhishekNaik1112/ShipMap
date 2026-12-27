@@ -240,6 +240,27 @@ export default async function AdminPage() {
     );
   }
 
+  if (!d1Configured) {
+    return (
+      <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+        <section
+          data-testid="admin-db-unconfigured-card"
+          aria-label="Database setup required"
+          className="space-y-4 rounded-[8px] border border-hairline bg-surface p-5"
+        >
+          <h1 className="text-base font-semibold text-ink">
+            Curriculum Database Not Configured
+          </h1>
+          <p className="text-xs leading-relaxed text-ink-secondary">
+            Configure Cloudflare D1 credentials or{" "}
+            <code className="font-mono">SHIPMAP_SQLITE_PATH</code> before
+            opening the CMS.
+          </p>
+        </section>
+      </main>
+    );
+  }
+
   const snapshot = await loadCurriculumSnapshot();
   const validation = validateCurriculumSnapshot(snapshot);
 

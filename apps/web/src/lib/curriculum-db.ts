@@ -1,9 +1,5 @@
-import fs from "node:fs";
-import path from "node:path";
 import { marked } from "marked";
-import { getCurriculum, normalizeLaymanSteps } from "./content";
-import { d1Query, isD1Configured } from "./d1-client";
-import { resolveContainedPath } from "./studio-content";
+import { d1Query, isD1Configured, isD1RestConfigured } from "./d1-client";
 import type {
   Concept,
   ConceptSourceRef,
@@ -25,7 +21,34 @@ import type {
 } from "./types";
 
 export type { CurriculumStage, LaymanStep };
-export { normalizeLaymanSteps };
+
+export function normalizeLaymanSteps(raw: unknown): LaymanStep[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const steps: LaymanStep[] = [];
+  for (const item of raw) {
+    if (item && typeof item === "object" && !Array.isArray(item)) {
+      const obj = item as Record<string, unknown>;
+      const title = typeof obj.title === "string" ? obj.title.trim() : "";
+      const explanation =
+        typeof obj.explanation === "string" ? obj.explanation.trim() : "";
+      const analogy =
+        typeof obj.analogy === "string" ? obj.analogy.trim() : "";
+      if (analogy.length > 0) {
+        steps.push({ title, explanation, analogy });
+      } else {
+        steps.push({ title, explanation });
+      }
+    } else if (typeof item === "string") {
+      const text = item.trim();
+      if (text.length > 0) {
+        steps.push({ title: "Step", explanation: text });
+      }
+    }
+  }
+  return steps;
+}
 
 export interface ExerciseFileContent {
   path: string;
@@ -57,7 +80,7 @@ export interface AdminSource extends SourceEntry {
 }
 
 export interface CurriculumSnapshot {
-  source: "d1" | "disk";
+  source: "d1" | "sqlite";
   tracks: AdminTrack[];
   projects: AdminProject[];
   exercises: AdminExercise[];
@@ -256,109 +279,11 @@ function parseJsonColumn<T>(raw: string | null | undefined, fallback: T): T {
   }
 }
 
-function resolveContentDir(): string | null {
-  const envDir = process.env.SHIPMAP_CONTENT_DIR;
-  if (envDir && fs.existsSync(envDir)) {
-    return envDir;
-  }
-  const fromAppsWeb = path.resolve(process.cwd(), "../../content");
-  if (fs.existsSync(fromAppsWeb)) {
-    return fromAppsWeb;
-  }
-  const fromRepoRoot = path.resolve(process.cwd(), "content");
-  if (fs.existsSync(fromRepoRoot)) {
-    return fromRepoRoot;
-  }
-  return null;
-}
-
-function readDiskFileContents(
-  contentDir: string | null,
-  projectId: string,
-  slug: string,
-  bucket: "starter" | "tests",
-  relPaths: string[]
-): ExerciseFileContent[] {
-  if (!contentDir) {
-    return relPaths.map((p) => ({ path: p, content: "" }));
-  }
-  const projectsRoot = path.join(contentDir, "projects");
-  try {
-    const exDir = resolveContainedPath(
-      projectsRoot,
-      path.join(projectId, "exercises", slug)
-    );
-    const baseDir = path.join(exDir, bucket);
-    return relPaths.map((rel) => {
-      const normalized = rel.replace(/\\/g, "/");
-      const absPath = resolveContainedPath(baseDir, normalized);
-      return {
-        path: normalized,
-        content: fs.existsSync(absPath) ? fs.readFileSync(absPath, "utf-8") : "",
-      };
-    });
-  } catch {
-    return relPaths.map((p) => ({ path: p, content: "" }));
-  }
-}
-
 export async function loadCurriculumSnapshot(): Promise<CurriculumSnapshot> {
   if (!isD1Configured()) {
-    const disk = getCurriculum();
-    const contentDir = resolveContentDir();
-
-    const projectStageById = new Map<string, CurriculumStage>();
-    const projects: AdminProject[] = disk.projects.map((p, idx) => {
-      const stage = mapDifficultyToStage(p.difficulty, p.stage);
-      projectStageById.set(p.id, stage);
-      return {
-        ...p,
-        stage,
-        plain_english_summary: p.plain_english_summary ?? "",
-        sort_order: idx,
-      };
-    });
-
-    const exercises: AdminExercise[] = disk.exercises.map((e) => ({
-      ...e,
-      stage: e.stage ?? projectStageById.get(e.project_id) ?? "intermediate",
-      layman_steps: normalizeLaymanSteps(e.layman_steps),
-      starter_file_contents: readDiskFileContents(
-        contentDir,
-        e.project_id,
-        e.slug,
-        "starter",
-        e.starter_files
-      ),
-      test_file_contents: readDiskFileContents(
-        contentDir,
-        e.project_id,
-        e.slug,
-        "tests",
-        e.test_files
-      ),
-    }));
-
-    const tracks: AdminTrack[] = disk.tracks.map((t) => ({
-      ...t,
-      sort_order: Number.parseInt(t.number, 10) || 0,
-    }));
-
-    const concepts: AdminConcept[] = disk.concepts.map((c) => ({
-      ...c,
-      layman_steps: normalizeLaymanSteps(c.layman_steps),
-    }));
-
-    const sources: AdminSource[] = disk.sources.map((s) => ({ ...s }));
-
-    return {
-      source: "disk",
-      tracks,
-      projects,
-      exercises,
-      concepts,
-      sources,
-    };
+    throw new Error(
+      "ShipMap database is not configured. Set Cloudflare D1 credentials or SHIPMAP_SQLITE_PATH."
+    );
   }
 
   const [trackRes, projectRes, exerciseRes, conceptRes, sourceRes] =
@@ -511,8 +436,10 @@ export async function loadCurriculumSnapshot(): Promise<CurriculumSnapshot> {
     updated_at: row.updated_at,
   }));
 
+  const sqliteConfigured = !isD1RestConfigured() && (process.env.SHIPMAP_SQLITE_PATH ?? "").trim().length > 0;
+
   return {
-    source: "d1",
+    source: sqliteConfigured ? "sqlite" : "d1",
     tracks,
     projects,
     exercises,

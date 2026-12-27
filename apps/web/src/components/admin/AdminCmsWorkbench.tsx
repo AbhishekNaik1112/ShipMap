@@ -655,7 +655,8 @@ export function AdminCmsWorkbench({
     () => initialSnapshot.sources[0] ?? makeEmptySource()
   );
 
-  const isReadOnly = snapshot.source === "disk";
+  const isReadOnly =
+    snapshot.source !== "d1" && snapshot.source !== "sqlite";
 
   const stageCounts = useMemo(() => {
     const projectCounts = { beginner: 0, intermediate: 0, advanced: 0 };
@@ -822,7 +823,7 @@ export function AdminCmsWorkbench({
       const payload = (await res.json()) as {
         ok?: boolean;
         id?: string;
-        source?: "d1" | "disk";
+        source?: "d1" | "sqlite";
         tracks?: AdminTrack[];
         projects?: AdminProject[];
         exercises?: AdminExercise[];
@@ -888,7 +889,7 @@ export function AdminCmsWorkbench({
       const payload = (await res.json()) as {
         ok?: boolean;
         id?: string;
-        source?: "d1" | "disk";
+        source?: "d1" | "sqlite";
         tracks?: AdminTrack[];
         projects?: AdminProject[];
         exercises?: AdminExercise[];

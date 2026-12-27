@@ -1,10 +1,14 @@
-import { getCurriculum } from "@/lib/content";
+import {
+  getCurriculumCacheStats,
+  getLiveCurriculum,
+} from "@/lib/curriculum-service";
 import { canonicalUrl } from "@/lib/site";
 
-export const dynamic = "force-static";
+export const revalidate = 60;
 
-export function GET() {
-  const curriculum = getCurriculum();
+export async function GET() {
+  const curriculum = await getLiveCurriculum();
+  const stats = getCurriculumCacheStats();
   const projectsByTrack = new Map<string, typeof curriculum.projects>();
   for (const project of curriculum.projects) {
     const list = projectsByTrack.get(project.track_id) ?? [];
@@ -54,10 +58,13 @@ export function GET() {
   }
   lines.push("");
 
-  return new Response(lines.join("\n"), {
-    headers: {
-      "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, max-age=3600, s-maxage=3600",
-    },
-  });
+  const headers: Record<string, string> = {
+    "Content-Type": "text/plain; charset=utf-8",
+    "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+  };
+  if (stats.version) {
+    headers.ETag = `W/"${stats.version}"`;
+  }
+
+  return new Response(lines.join("\n"), { headers });
 }

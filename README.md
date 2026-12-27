@@ -49,6 +49,7 @@
 - **Stage-Wise Learning Path (`1. Beginner` -> `2. Intermediate` -> `3. Advanced`):** Expanded ShipMap to **10 active tracks, 22 projects, 66 exercises, 69 concepts, and 69 vetted human sources**, including 9 dedicated Stage 1 Beginner starter projects (`Start Here`) and Explorer stage filters + DAG/Table stage badges.
 - **Plain English Step-by-Step Explanations:** Added structured `plain_english_summary` and `layman_steps` (`title`, `explanation`, everyday `analogy`) surfaced in the Focus Studio `Plain English` tab (first tab in `LeftSpecPane`, with `Task` open by default) and zero-JS Pure Docs (`/docs/*`).
 - **Cloudflare D1 + Auth0 Google Login + `/admin` CMS:** Added 12-table Cloudflare D1 curriculum/user/progress storage (`infra/d1/migrations/0001_shipmap_schema.sql`, `scripts/sync_d1_content.py`), Auth0 OIDC sign-in with signed `HttpOnly` sessions, rate-limited `/admin` CMS endpoints, and SEO/AEO `/llms.txt` index.
+- **100% DB-Only Frontend + Multi-Layer Stampede Cache:** All 9 public routes and `RootLayout` read exclusively from Cloudflare D1 (or `SHIPMAP_SQLITE_PATH` for local/CI builds) via `curriculum-service.ts` + `curriculum-cache.ts` (singleflight stampede coalescing, Stale-While-Revalidate, lightweight DB watermark freshness check, stale-if-error backoff, instant `/admin` ISR invalidation, and `/api/curriculum/health`).
 
 ## Repository Structure
 

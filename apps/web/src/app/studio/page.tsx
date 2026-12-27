@@ -11,8 +11,10 @@ import {
 } from "lucide-react";
 import { StageBadge } from "@/components/StageBadge";
 import { StudioIndexStatus } from "@/components/studio/StudioIndexStatus";
-import { getAllStudioIndexEntries } from "@/lib/studio-content";
+import { getLiveStudioIndexEntries } from "@/lib/curriculum-service";
 import type { RuntimeCapabilities } from "@/lib/studio-types";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Focus Studio",
@@ -58,8 +60,8 @@ function describeRuntimeBadges(
   return badges;
 }
 
-export default function StudioIndexPage() {
-  const entries = getAllStudioIndexEntries();
+export default async function StudioIndexPage() {
+  const entries = await getLiveStudioIndexEntries();
 
   const groupedByProject = new Map<
     string,

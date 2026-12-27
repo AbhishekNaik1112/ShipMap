@@ -59,7 +59,7 @@ export function resolveContainedPath(baseDir: string, relPath: string): string {
   return resolvedTarget;
 }
 
-function detectLanguage(fileName: string): StudioLanguage {
+export function detectLanguage(fileName: string): StudioLanguage {
   const ext = path.extname(fileName).toLowerCase();
   switch (ext) {
     case ".py":

@@ -228,11 +228,28 @@ async function headers() {
 module.exports = { cookies, headers };
 `;
 
+  const nextCacheShim = `
+"use strict";
+function revalidatePath() {}
+function revalidateTag() {}
+module.exports = { revalidatePath, revalidateTag };
+`;
+
+  const reactShim = `
+"use strict";
+function cache(fn) { return fn; }
+module.exports = { cache };
+`;
+
   const serverShimPath = path.join(shimsDir, "next_server.cjs");
   const headersShimPath = path.join(shimsDir, "next_headers.cjs");
+  const cacheShimPath = path.join(shimsDir, "next_cache.cjs");
+  const reactShimPath = path.join(shimsDir, "react_cache.cjs");
   fs.writeFileSync(serverShimPath, nextServerShim, "utf8");
   fs.writeFileSync(headersShimPath, nextHeadersShim, "utf8");
-  return { serverShimPath, headersShimPath };
+  fs.writeFileSync(cacheShimPath, nextCacheShim, "utf8");
+  fs.writeFileSync(reactShimPath, reactShim, "utf8");
+  return { serverShimPath, headersShimPath, cacheShimPath, reactShimPath };
 }
 
 function compileAndInstallResolver() {
@@ -279,7 +296,8 @@ function compileAndInstallResolver() {
     );
   }
 
-  const { serverShimPath, headersShimPath } = writeNextShims(tempCompileDir);
+  const { serverShimPath, headersShimPath, cacheShimPath, reactShimPath } =
+    writeNextShims(tempCompileDir);
   origResolveFilename = Module._resolveFilename;
 
   Module._resolveFilename = function patchedResolve(request, parent, isMain, options) {
@@ -288,6 +306,12 @@ function compileAndInstallResolver() {
     }
     if (request === "next/headers") {
       return headersShimPath;
+    }
+    if (request === "next/cache") {
+      return cacheShimPath;
+    }
+    if (request === "react") {
+      return reactShimPath;
     }
     if (request.startsWith("@/")) {
       const mapped = path.join(tempCompileDir, request.slice(2));

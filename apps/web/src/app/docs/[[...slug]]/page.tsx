@@ -3,13 +3,16 @@ import { notFound } from "next/navigation";
 import { DocsShell } from "@/components/DocsShell";
 import {
   formatRuntimeTier,
-  getConceptById,
-  getCurriculum,
-  getExercisesForProject,
-  getProjectById,
-  getTrackById,
-} from "@/lib/content";
+  getLiveConceptById,
+  getLiveCurriculum,
+  getLiveExercisesForProject,
+  getLiveProjectById,
+  getLiveTrackById,
+} from "@/lib/curriculum-service";
 import { canonicalUrl, serializeJsonLd } from "@/lib/site";
+
+export const revalidate = 60;
+export const dynamicParams = true;
 
 interface DocsPageProps {
   params: Promise<{
@@ -17,8 +20,8 @@ interface DocsPageProps {
   }>;
 }
 
-export function generateStaticParams(): Array<{ slug?: string[] }> {
-  const curriculum = getCurriculum();
+export async function generateStaticParams(): Promise<Array<{ slug?: string[] }>> {
+  const curriculum = await getLiveCurriculum();
   const params: Array<{ slug?: string[] }> = [
     { slug: undefined },
     { slug: ["sources"] },
@@ -66,7 +69,7 @@ export async function generateMetadata({
   }
 
   if (slug[0] === "tracks" && slug[1]) {
-    const track = getTrackById(slug[1]);
+    const track = await getLiveTrackById(slug[1]);
     if (track) {
       return {
         title: `Track ${track.number}: ${track.title} — Docs`,
@@ -77,10 +80,10 @@ export async function generateMetadata({
   }
 
   if (slug[0] === "projects" && slug[1]) {
-    const project = getProjectById(slug[1]);
+    const project = await getLiveProjectById(slug[1]);
     if (project) {
       if (slug[2]) {
-        const ex = getExercisesForProject(project.id).find(
+        const ex = (await getLiveExercisesForProject(project.id)).find(
           (e) => e.slug === slug[2]
         );
         if (ex) {
@@ -102,7 +105,7 @@ export async function generateMetadata({
   }
 
   if (slug[0] === "concepts" && slug[1]) {
-    const concept = getConceptById(slug[1]);
+    const concept = await getLiveConceptById(slug[1]);
     if (concept) {
       return {
         title: `${concept.title} — Concept Docs`,
@@ -117,7 +120,7 @@ export async function generateMetadata({
 
 export default async function DocsPage({ params }: DocsPageProps) {
   const { slug = [] } = await params;
-  const curriculum = getCurriculum();
+  const curriculum = await getLiveCurriculum();
   const sourcesById = new Map(curriculum.sources.map((s) => [s.id, s]));
   const conceptsById = new Map(curriculum.concepts.map((c) => [c.id, c]));
   const projectsById = new Map(curriculum.projects.map((p) => [p.id, p]));
@@ -252,7 +255,7 @@ export default async function DocsPage({ params }: DocsPageProps) {
 
   // 3. /docs/tracks/[trackId]
   if (slug.length === 2 && slug[0] === "tracks") {
-    const track = getTrackById(slug[1]!);
+    const track = await getLiveTrackById(slug[1]!);
     if (!track) notFound();
 
     return (
@@ -354,10 +357,10 @@ export default async function DocsPage({ params }: DocsPageProps) {
 
   // 4. /docs/projects/[projectId]
   if (slug.length === 2 && slug[0] === "projects") {
-    const project = getProjectById(slug[1]!);
+    const project = await getLiveProjectById(slug[1]!);
     if (!project) notFound();
     const track = tracksById.get(project.track_id);
-    const exercises = getExercisesForProject(project.id);
+    const exercises = await getLiveExercisesForProject(project.id);
 
     const projectDocUrl = canonicalUrl(`/docs/projects/${project.id}`);
     const projectJsonLd = {
@@ -485,9 +488,9 @@ export default async function DocsPage({ params }: DocsPageProps) {
 
   // 5. /docs/projects/[projectId]/[exerciseSlug]
   if (slug.length === 3 && slug[0] === "projects") {
-    const project = getProjectById(slug[1]!);
+    const project = await getLiveProjectById(slug[1]!);
     if (!project) notFound();
-    const exercise = getExercisesForProject(project.id).find(
+    const exercise = (await getLiveExercisesForProject(project.id)).find(
       (e) => e.slug === slug[2]
     );
     if (!exercise) notFound();
@@ -646,7 +649,7 @@ export default async function DocsPage({ params }: DocsPageProps) {
 
   // 6. /docs/concepts/[conceptId]
   if (slug.length === 2 && slug[0] === "concepts") {
-    const concept = getConceptById(slug[1]!);
+    const concept = await getLiveConceptById(slug[1]!);
     if (!concept) notFound();
 
     const referencingExercises = curriculum.exercises

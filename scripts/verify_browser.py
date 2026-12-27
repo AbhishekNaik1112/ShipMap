@@ -9,6 +9,7 @@ import os
 import shutil
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -112,10 +113,48 @@ def find_free_port() -> int:
         return int(sock.getsockname()[1])
 
 
+def ensure_local_sqlite_db() -> Path:
+    db_path = REPO_ROOT / "dist" / "shipmap_local.db"
+    schema_path = REPO_ROOT / "infra" / "d1" / "migrations" / "0001_shipmap_schema.sql"
+    seed_sql_path = REPO_ROOT / "dist" / "shipmap_seed.sql"
+
+    needs_seed = not db_path.exists()
+    if not needs_seed:
+        try:
+            with sqlite3.connect(db_path) as conn:
+                count = conn.execute("SELECT COUNT(*) FROM projects").fetchone()[0]
+                if int(count) < 22:
+                    needs_seed = True
+        except sqlite3.Error:
+            needs_seed = True
+
+    if needs_seed:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        if not seed_sql_path.exists():
+            subprocess.run(
+                [sys.executable, str(REPO_ROOT / "scripts" / "sync_d1_content.py"), "--generate-sql", str(seed_sql_path)],
+                cwd=str(REPO_ROOT),
+                check=True,
+            )
+        if db_path.exists():
+            db_path.unlink()
+        with sqlite3.connect(db_path) as conn:
+            conn.executescript(schema_path.read_text(encoding="utf-8"))
+            conn.executescript(seed_sql_path.read_text(encoding="utf-8"))
+    return db_path
+
+
 def build_clean_env() -> dict[str, str]:
     env = os.environ.copy()
     for key in PROXY_ENV_KEYS:
         env.pop(key, None)
+    has_d1_rest = bool(
+        (env.get("CLOUDFLARE_ACCOUNT_ID") or env.get("CLOUDFLARE_D1_ACCOUNT_ID"))
+        and env.get("CLOUDFLARE_D1_DATABASE_ID")
+        and (env.get("CLOUDFLARE_API_TOKEN") or env.get("CLOUDFLARE_D1_API_TOKEN"))
+    )
+    if not has_d1_rest and not env.get("SHIPMAP_SQLITE_PATH"):
+        env["SHIPMAP_SQLITE_PATH"] = str(ensure_local_sqlite_db())
     return env
 
 

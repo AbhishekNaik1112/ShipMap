@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { StudioWorkbench } from "@/components/studio/StudioWorkbench";
-import { getCurriculum } from "@/lib/content";
-import { getExerciseStudioBundle } from "@/lib/studio-content";
+import {
+  getLiveCurriculum,
+  getLiveExerciseStudioBundle,
+} from "@/lib/curriculum-service";
+
+export const revalidate = 60;
+export const dynamicParams = true;
 
 interface StudioExercisePageProps {
   params: Promise<{
@@ -11,8 +16,8 @@ interface StudioExercisePageProps {
   }>;
 }
 
-export function generateStaticParams() {
-  const curriculum = getCurriculum();
+export async function generateStaticParams() {
+  const curriculum = await getLiveCurriculum();
   return curriculum.exercises.map((ex) => ({
     project: ex.project_id,
     exercise: ex.slug,
@@ -23,7 +28,7 @@ export async function generateMetadata({
   params,
 }: StudioExercisePageProps): Promise<Metadata> {
   const { project, exercise } = await params;
-  const bundle = getExerciseStudioBundle(project, exercise);
+  const bundle = await getLiveExerciseStudioBundle(project, exercise);
   if (!bundle) {
     return { title: "Studio Exercise Not Found" };
   }
@@ -37,7 +42,7 @@ export default async function StudioExercisePage({
   params,
 }: StudioExercisePageProps) {
   const { project, exercise } = await params;
-  const bundle = getExerciseStudioBundle(project, exercise);
+  const bundle = await getLiveExerciseStudioBundle(project, exercise);
 
   if (!bundle) {
     notFound();

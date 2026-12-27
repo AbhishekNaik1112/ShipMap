@@ -1,9 +1,11 @@
 import type { MetadataRoute } from "next";
-import { getCurriculum } from "@/lib/content";
+import { getLiveCurriculum } from "@/lib/curriculum-service";
 import { canonicalUrl } from "@/lib/site";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const curriculum = getCurriculum();
+export const revalidate = 60;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const curriculum = await getLiveCurriculum();
   const entries: MetadataRoute.Sitemap = [
     {
       url: canonicalUrl("/"),

@@ -4,8 +4,10 @@ import {
   type ReviewConceptOption,
   type ReviewQuizCardItem,
 } from "@/components/review/DailyReviewWorkbench";
-import { getCurriculum } from "@/lib/content";
+import { getLiveCurriculum } from "@/lib/curriculum-service";
 import type { SourceEntry } from "@/lib/types";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Daily Review (FSRS)",
@@ -13,8 +15,8 @@ export const metadata: Metadata = {
     "Spaced-repetition diagnostic review across all ShipMap concept cards with offline IndexedDB persistence and optional cloud sync.",
 };
 
-export default function ReviewPage() {
-  const curriculum = getCurriculum();
+export default async function ReviewPage() {
+  const curriculum = await getLiveCurriculum();
 
   const sourcesById: Record<string, SourceEntry> = {};
   for (const source of curriculum.sources) {

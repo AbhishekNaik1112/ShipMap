@@ -21,13 +21,16 @@ import { ConceptQuizPreview } from "@/components/ConceptQuizPreview";
 import { StageBadge, StartHereBadge } from "@/components/StageBadge";
 import {
   formatRuntimeTier,
-  getCurriculum,
-  getExercisesForProject,
-  getProjectById,
-  getTrackById,
-} from "@/lib/content";
+  getLiveCurriculum,
+  getLiveExercisesForProject,
+  getLiveProjectById,
+  getLiveTrackById,
+} from "@/lib/curriculum-service";
 import { canonicalUrl, serializeJsonLd } from "@/lib/site";
 import type { Concept, SourceEntry } from "@/lib/types";
+
+export const revalidate = 60;
+export const dynamicParams = true;
 
 interface ProjectPageProps {
   params: Promise<{
@@ -36,8 +39,8 @@ interface ProjectPageProps {
   }>;
 }
 
-export function generateStaticParams() {
-  const curriculum = getCurriculum();
+export async function generateStaticParams() {
+  const curriculum = await getLiveCurriculum();
   return curriculum.projects.map((p) => ({
     track: p.track_id,
     project: p.id,
@@ -48,7 +51,7 @@ export async function generateMetadata({
   params,
 }: ProjectPageProps): Promise<Metadata> {
   const { track: trackId, project: projectId } = await params;
-  const project = getProjectById(projectId);
+  const project = await getLiveProjectById(projectId);
   if (!project) {
     return { title: "Project Not Found" };
   }
@@ -72,15 +75,15 @@ export default async function ProjectOverviewPage({
   params,
 }: ProjectPageProps) {
   const { track: trackId, project: projectId } = await params;
-  const curriculum = getCurriculum();
-  const track = getTrackById(trackId);
-  const project = getProjectById(projectId);
+  const curriculum = await getLiveCurriculum();
+  const track = await getLiveTrackById(trackId);
+  const project = await getLiveProjectById(projectId);
 
   if (!track || !project || project.track_id !== track.id) {
     notFound();
   }
 
-  const exercises = getExercisesForProject(project.id);
+  const exercises = await getLiveExercisesForProject(project.id);
   const totalMinutes = exercises.reduce(
     (sum, ex) => sum + ex.estimated_minutes,
     0

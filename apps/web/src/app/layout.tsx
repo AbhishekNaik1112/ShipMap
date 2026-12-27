@@ -8,7 +8,7 @@ import "@fontsource/newsreader/500.css";
 import "@fontsource/newsreader/400-italic.css";
 import "@/styles/globals.css";
 import { SiteHeader } from "@/components/SiteHeader";
-import { getCurriculum } from "@/lib/content";
+import { getLiveCurriculum } from "@/lib/curriculum-service";
 import { buildSearchCorpus } from "@/lib/search";
 import { canonicalUrl, serializeJsonLd, SITE_URL } from "@/lib/site";
 
@@ -80,12 +80,12 @@ const THEME_INIT_SCRIPT = `
 })();
 `;
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const curriculum = getCurriculum();
+  const curriculum = await getLiveCurriculum();
   const searchEntries = buildSearchCorpus(curriculum);
 
   return (

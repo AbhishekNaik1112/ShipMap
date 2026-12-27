@@ -1,5 +1,7 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/auth0";
+import { invalidateCurriculumCache } from "@/lib/curriculum-service";
 import {
   loadCurriculumSnapshot,
   mapDifficultyToStage,
@@ -678,6 +680,16 @@ export async function GET(request: NextRequest) {
     return rateLimitExceededResponse(rateLimit);
   }
 
+  if (!isD1Configured()) {
+    return applyRateLimitHeaders(
+      NextResponse.json(
+        { error: "d1_unconfigured", message: "Cloudflare D1 is not configured; CMS is unavailable." },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      ),
+      rateLimit
+    );
+  }
+
   const snapshot = await loadCurriculumSnapshot();
   const validation = validateCurriculumSnapshot(snapshot);
 
@@ -785,6 +797,8 @@ async function handleUpsert(
 
   const nowIso = new Date().toISOString();
   await persistEntityToD1(entity, normalized, mode, nowIso);
+  invalidateCurriculumCache();
+  revalidatePath("/", "layout");
 
   const updated = await loadCurriculumSnapshot();
   const validation = validateCurriculumSnapshot(updated);
@@ -924,6 +938,8 @@ export async function DELETE(request: NextRequest) {
   }
 
   await deleteEntityFromD1(entityParam, id);
+  invalidateCurriculumCache();
+  revalidatePath("/", "layout");
 
   const updated = await loadCurriculumSnapshot();
   const validation = validateCurriculumSnapshot(updated);
