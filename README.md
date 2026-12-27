@@ -1,8 +1,22 @@
-# ShipMap
+<p align="center">
+  <a href="https://shipmap-theta.vercel.app">
+    <img src="./apps/web/src/app/icon.svg" alt="ShipMap logo" width="88" height="88" />
+  </a>
+</p>
 
-**ShipMap** is an open-source, project-driven engineering roadmap platform and in-browser workbench for applied software and AI engineering.
+<h1 align="center">ShipMap</h1>
 
-**Live Production:** [https://shipmap-theta.vercel.app](https://shipmap-theta.vercel.app) · **Contracts:** [`PRODUCT.md`](./PRODUCT.md) · [`DESIGN.md`](./DESIGN.md) · [`PLAN.md`](./PLAN.md) · [`CONTRIBUTING.md`](./CONTRIBUTING.md)
+<p align="center">
+  Open-source, project-driven engineering roadmap platform and in-browser WASM workbench for applied software and AI engineering.
+</p>
+
+<p align="center">
+  <a href="https://shipmap-theta.vercel.app"><strong>Live Production</strong></a> ·
+  <a href="./PRODUCT.md"><code>PRODUCT.md</code></a> ·
+  <a href="./DESIGN.md"><code>DESIGN.md</code></a> ·
+  <a href="./PLAN.md"><code>PLAN.md</code></a> ·
+  <a href="./CONTRIBUTING.md"><code>CONTRIBUTING.md</code></a>
+</p>
 
 > **AI does not teach on ShipMap.**
 > ShipMap is a structured roadmap of progressive engineering projects, atomic exercises, crisp concepts, and vetted human-authored sources (books, RFCs, official docs, peer-reviewed papers, and real open-source codebases)—never an AI chatbot tutor or video course.
@@ -68,12 +82,17 @@ tests/          Python unit, content, studio, D1 sync, FastAPI API, CLI, and Pla
 
 ### 1. Run Frontend Locally (`apps/web/`)
 
+The Next.js frontend is 100% database-driven. For local development without remote Cloudflare D1 credentials, seed `dist/shipmap_local.db` once and set `SHIPMAP_SQLITE_PATH`:
+
 ```powershell
+python scripts/sync_d1_content.py --generate-sql dist/shipmap_seed.sql
+python -c "import sqlite3; from pathlib import Path; c=sqlite3.connect('dist/shipmap_local.db'); c.executescript(Path('infra/d1/migrations/0001_shipmap_schema.sql').read_text()); c.executescript(Path('dist/shipmap_seed.sql').read_text())"
+$env:SHIPMAP_SQLITE_PATH = "$PWD\dist\shipmap_local.db"
 npm --prefix apps/web ci
 npm --prefix apps/web run dev
 ```
 
-When `NEXT_PUBLIC_API_URL` is unset, the web app runs 100% locally in guest offline mode via IndexedDB with zero backend requests. To connect a local backend, set `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` before starting `apps/web`.
+Inspect live DB source, entity counts, and cache telemetry at `GET /api/curriculum/health`. When `NEXT_PUBLIC_API_URL` is unset, learner state runs 100% locally in IndexedDB with zero backend requests (or configure Auth0 + Cloudflare D1 env vars to enable Google Login and `/admin` CMS).
 
 ### 2. Run FastAPI Backend Locally (`apps/api/`)
 
@@ -117,12 +136,13 @@ npm --prefix apps/web run lint
 npm --prefix apps/web run build
 ```
 
-### 7. Anti-Slop, API, CLI & Browser Verification
+### 7. Anti-Slop, Cache, Security, API, CLI & Browser Verification
 
 ```powershell
 npx --no-install impeccable detect --sarif apps/web/src/ > impeccable.sarif
-pytest tests/test_tokens.py tests/test_content.py tests/test_exports.py tests/test_studio_content.py tests/test_api.py tests/test_cli.py
-python scripts/verify_browser.py --start-server
+node --test scripts/test_curriculum_cache.mjs
+node --test scripts/test_batch_b_security.mjs
+pytest tests/test_tokens.py tests/test_content.py tests/test_exports.py tests/test_studio_content.py tests/test_api.py tests/test_cli.py tests/test_d1_sync.py
 pytest tests/test_browser.py
 ```
 

@@ -12,33 +12,36 @@ ShipMap is a free, open-source, project-driven engineering roadmap for applied s
 2. **Applied AI & Transitioning Engineers:** Practicing engineers entering Gen AI, AI-First spec-driven coding, or Benchmark/Evaluation engineering with rigorous verification standards.
 3. **Specialization Up-Skillers:** Frontend, Backend, QA, and DevOps engineers expanding across adjacent stacks with concrete deliverables.
 
-## 3. Curriculum Taxonomy (10 Tracks)
+## 3. Curriculum Taxonomy (10 Active Tracks · 22 Projects · 66 Exercises)
 
 | Track | Title | Current Status |
 | :--- | :--- | :--- |
-| `00` | Shared Engineering Foundation | Active (2 projects, 3+ exercises each) |
-| `01` | Core SDE / SWE | Metadata & DAG node |
-| `02` | Frontend Engineering | Metadata & DAG node |
-| `03` | Backend Engineering | Metadata & DAG node |
-| `04` | Fullstack Engineering | Metadata & DAG node |
-| `05` | Gen AI Engineering | Active (2 projects, 3+ exercises each) |
-| `06` | AI-First / AI Coding Engineering | Active (1 flagship project, 3+ exercises) |
-| `07` | Benchmark & Evaluation Engineering | Active (2 projects, 3+ exercises each) |
-| `08` | QA / Automation QA (SDET) | Metadata & DAG node |
-| `09` | DevOps / SRE / Platform | Metadata & DAG node |
+| `00` | Shared Engineering Foundation | Active (2 projects, 6 exercises) |
+| `01` | Core SDE / SWE | Active (2 projects, 6 exercises) |
+| `02` | Frontend Engineering | Active (2 projects, 6 exercises) |
+| `03` | Backend Engineering | Active (2 projects, 6 exercises) |
+| `04` | Fullstack Engineering | Active (2 projects, 6 exercises) |
+| `05` | Gen AI Engineering | Active (3 projects, 9 exercises) |
+| `06` | AI-First / AI Coding Engineering | Active (2 projects, 6 exercises) |
+| `07` | Benchmark & Evaluation Engineering | Active (3 projects, 9 exercises) |
+| `08` | QA / Automation QA (SDET) | Active (2 projects, 6 exercises) |
+| `09` | DevOps / SRE / Platform | Active (2 projects, 6 exercises) |
 
-### 4-Tier Pedagogical Hierarchy
+### 4-Tier Pedagogical Hierarchy & Stage-Wise Progression
+
+Every track progresses across explicit learner stages (**Stage 1: Beginner** `Start Here` -> **Stage 2: Intermediate** -> **Stage 3: Advanced**):
 
 1. **Track:** Career path forming a directed acyclic graph (DAG) of prerequisites.
-2. **Project:** Medium-sized portfolio deliverable with `Builds On`, `First Pass`, `Exercise Sequence`, `Final Capstone`, and `Read & Investigate` (guided reading of real open-source repos).
-3. **Exercise:** 1–3 hour atomic engineering step with problem statement, expected behavior, `Try First` mental-model prompts, `Explicit Scope Guardrails`, and `Verification Spec`.
-4. **Concept:** Crisp 2–3 sentence definition, authoritative human sources (with real ISBNs/RFCs/URLs), and a 3-question diagnostic quiz (`Expected Answer`, `Explanation`, `Common Misconception`).
+2. **Project:** Portfolio deliverable with `stage`, `plain_english_summary`, `Builds On`, `First Pass`, `Exercise Sequence`, `Final Capstone`, and `Read & Investigate` (guided reading of real open-source repos).
+3. **Exercise:** 1–3 hour atomic engineering step with `stage`, step-by-step `layman_steps` (`title`, `explanation`, optional everyday `analogy`) surfaced in the Studio `Plain English` tab and Pure Docs, problem statement, expected behavior, `Try First` mental-model prompts, `Explicit Scope Guardrails`, starter/test suites, and `Verification Spec`.
+4. **Concept:** Crisp 2–3 sentence definition, `layman_steps` intuition walkthroughs, 69 vetted authoritative human sources (with real ISBNs/RFCs/URLs), and a 3-question diagnostic quiz (`Expected Answer`, `Explanation`, `Common Misconception`) scheduled via FSRS-4.5 in `/review`.
 
-## 4. Focus Studio & Local-First Execution Model
+## 4. Architecture, Focus Studio & Local-First Execution Model
 
-- **Zero Signup Required:** Workspaces, named code snapshots, per-exercise Markdown notes, diagnostic quiz state, and editor preferences (Standard/Vim, font size) persist locally in the browser via IndexedDB (`Dexie.js`).
-- **In-Browser Tier 1 WASM Execution:** Python (`Pyodide` + `pytest`), SQL (`PGlite` PostgreSQL in WASM), and Node/TypeScript (`WebContainers`) execute inside COOP/COEP-isolated `/studio/*` routes without server compute cost.
-- **Client-Side BYO-PDF Reader:** Learners attach their own local textbook PDFs to `books.yaml` citations using the browser's Origin Private File System (OPFS) + `react-pdf` with dark-mode inversion—zero files ever leave the learner's machine.
+- **100% DB-Only Frontend ("Dumb UI") & `/admin` CMS:** Public routes read exclusively from **Cloudflare D1** (`shipmap-db`, or local SQLite via `SHIPMAP_SQLITE_PATH` for offline dev/CI) through a single traceable service (`curriculum-service.ts`) with singleflight stampede coalescing, Stale-While-Revalidate (`60s`/`300s`), lightweight D1 freshness watermark checks, stale-if-error backoff, instant `/admin` mutation invalidation, and `/api/curriculum/health` observability.
+- **Zero Signup Required (+ Optional Google Login via Auth0):** Workspaces, named code snapshots, per-exercise Markdown notes, FSRS diagnostic cards, and editor preferences (Standard/Vim, font size) work 100% offline in IndexedDB (`Dexie.js`), with optional Auth0 OIDC (`Continue with Google`) syncing state cleanly to D1 via `/api/sync`.
+- **In-Browser Tier 1 WASM + Tier 3 `shipmap-cli` Execution:** Python (`Pyodide` + `pytest`), SQL (`PGlite` PostgreSQL in WASM), and Node/TypeScript (`WebContainers`) execute inside COOP/COEP-isolated `/studio/*` routes without server compute cost, complemented by `shipmap-cli` (`packages/cli/`) for local Docker/Playwright/k6/eval verification.
+- **Client-Side BYO-PDF Reader:** Learners attach their own local textbook PDFs to source citations using the browser's Origin Private File System (OPFS) + `react-pdf` with dark-mode inversion—zero files ever leave the learner's machine.
 
 ## 5. Explicit Boundaries & Non-Goals
 
