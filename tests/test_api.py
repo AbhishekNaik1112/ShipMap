@@ -21,7 +21,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 APPS_API_DIR = REPO_ROOT / "apps" / "api"
-CONTENT_DIR = REPO_ROOT / "content"
+FIXTURE_DB_PATH = REPO_ROOT / "dist" / "shipmap_local.db"
 
 if str(APPS_API_DIR) not in sys.path:
     sys.path.insert(0, str(APPS_API_DIR))
@@ -41,7 +41,7 @@ def _run_alembic_upgrade(db_path: Path, extra_env: dict[str, str] | None = None)
     env["DATABASE_URL"] = f"sqlite+aiosqlite:///{db_path.as_posix()}"
     env["SECRET_KEY"] = DEFAULT_SECRET_KEY
     env["CLI_RECEIPT_SECRET"] = DEFAULT_CLI_SECRET
-    env["CONTENT_DIR"] = str(CONTENT_DIR)
+    env["SHIPMAP_SQLITE_PATH"] = str(FIXTURE_DB_PATH)
     env.pop("REDIS_URL", None)
     if extra_env:
         env.update(extra_env)
@@ -89,7 +89,7 @@ async def _open_api_client(
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{db_path.as_posix()}")
     monkeypatch.setenv("SECRET_KEY", DEFAULT_SECRET_KEY)
     monkeypatch.setenv("CLI_RECEIPT_SECRET", DEFAULT_CLI_SECRET)
-    monkeypatch.setenv("CONTENT_DIR", str(CONTENT_DIR))
+    monkeypatch.setenv("SHIPMAP_SQLITE_PATH", str(FIXTURE_DB_PATH))
     monkeypatch.setenv("COOKIE_SECURE", "false")
     for var in (
         "REDIS_URL",
@@ -332,7 +332,7 @@ async def test_health_and_curriculum_endpoints(
         assert tdata["track"]["id"] == "00-foundation"
         assert len(tdata["projects"]) >= 2
         for proj in tdata["projects"]:
-            assert proj["stage"] in ("beginner", "intermediate", "advanced")
+            assert proj["stage"] in ("first_principles", "beginner", "intermediate", "advanced")
             assert isinstance(proj["plain_english_summary"], str)
 
         missing_track = await client.get("/api/v1/tracks/99-nonexistent")
@@ -911,7 +911,9 @@ async def test_fsrs_queue_lapse_and_sync(
     monkeypatch: pytest.MonkeyPatch,
     migrated_template_db: Path,
 ) -> None:
-    total_cards = len(list((CONTENT_DIR / "concepts").glob("*.yaml"))) * 3
+    from app.services.curriculum import get_curriculum_store
+
+    total_cards = len(get_curriculum_store().quiz_cards)
     db_path = tmp_path / "fsrs_queue_sync.db"
     async with _open_api_client(db_path, monkeypatch, template_db=migrated_template_db) as client:
         await _register_and_login(client, "fsrs_sync_user")
@@ -1535,7 +1537,9 @@ async def test_fsrs_fresh_device_empty_sync_pulls_non_due_cards(
         assert rated_card["scheduled_days"] >= 1
 
         # Queue omits future-due cards, leaving (total_cards - 1) new cards
-        total_cards = len(list((CONTENT_DIR / "concepts").glob("*.yaml"))) * 3
+        from app.services.curriculum import get_curriculum_store
+
+        total_cards = len(get_curriculum_store().quiz_cards)
         queue = await client.get("/api/v1/me/review/queue?limit=200")
         assert queue.status_code == 200
         assert queue.json()["due_count"] == 0

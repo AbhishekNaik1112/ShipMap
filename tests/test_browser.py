@@ -5,12 +5,12 @@ from __future__ import annotations
 import io
 import json
 import re
+import sqlite3
 import sys
 import zipfile
 from pathlib import Path
 
 import pytest
-import yaml
 from playwright.sync_api import expect, sync_playwright
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -25,6 +25,7 @@ from verify_browser import (  # noqa: E402
     THEMES,
     VIEWPORTS,
     build_clean_env,
+    ensure_local_sqlite_db,
     find_free_port,
     get_expected_quiz_card_count,
     http_get_body,
@@ -91,9 +92,10 @@ def test_home_explorer_r2_composed_tracks_and_concept_disclosure(live_server: st
             preview = page.locator("section[aria-label='Live exercise preview']")
             preview.wait_for(state="visible", timeout=5000)
 
-            # Find an exercise with a +n disclosure button across active tracks or exercises
+            # Find an exercise with a +n disclosure button across Beginner/Intermediate fixture exercises
+            page.locator("section[aria-label='Stage filter'] button", has_text="1. Beginner").click()
             found_disclosure = False
-            for track_label in ("Shared Engineering Foundation", "Gen AI Engineering", "Benchmark & Evaluation Engineering"):
+            for track_label in ("Core SDE / SWE", "Shared Engineering Foundation"):
                 track_selector.locator("button", has_text=track_label).click()
                 tabs = preview.locator("[role='tab']")
                 for idx in range(tabs.count()):
@@ -307,9 +309,10 @@ def test_studio_navigation_and_launcher_index(live_server: str) -> None:
         )
 
         try:
-            # 1. Explorer "Open in Studio" navigation
+            # 1. Explorer "Open in Studio" navigation (filter to Beginner stage for cli-http-task-runner)
             page.goto(f"{live_server}/", wait_until="load", timeout=20000)
             page.locator(".react-flow__node").first.wait_for(state="visible", timeout=10000)
+            page.locator("section[aria-label='Stage filter'] button", has_text="1. Beginner").click()
             track_selector = page.locator("section[aria-label='Track selector']")
             track_selector.locator("button", has_text="Shared Engineering Foundation").click()
             preview = page.locator("section[aria-label='Live exercise preview']")
@@ -330,14 +333,9 @@ def test_studio_navigation_and_launcher_index(live_server: str) -> None:
             page.locator("[data-testid='studio-workbench']").wait_for(state="visible", timeout=10000)
 
             # 3. /studio launcher index lists all curriculum projects and exercises cleanly
-            project_dirs = [
-                p for p in (REPO_ROOT / "content" / "projects").iterdir() if p.is_dir()
-            ]
-            expected_projects = len(project_dirs)
-            expected_exercises = sum(
-                len((yaml.safe_load((p / "project.yaml").read_text(encoding="utf-8")) or {}).get("exercises", []))
-                for p in project_dirs
-            )
+            with sqlite3.connect(REPO_ROOT / "dist" / "shipmap_local.db") as conn:
+                expected_projects = int(conn.execute("SELECT COUNT(*) FROM projects").fetchone()[0])
+                expected_exercises = int(conn.execute("SELECT COUNT(*) FROM exercises").fetchone()[0])
             page.goto(f"{live_server}/studio", wait_until="load", timeout=20000)
             assert page.locator("h1").first.inner_text().strip() == "Focus Studio"
             studio_index = page.locator("section[aria-label='Studio projects and exercises']")
@@ -548,8 +546,11 @@ def test_studio_byo_pdf_drawer_zero_upload_and_invert_toggle(live_server: str) -
             dialog = page.locator("[role='dialog']")
             dialog.wait_for(state="visible", timeout=5000)
 
-            books_data = yaml.safe_load((REPO_ROOT / "content/sources/books.yaml").read_text(encoding="utf-8"))
-            expected_book_count = sum(1 for src in books_data["sources"] if src.get("type") == "book")
+            db_path = ensure_local_sqlite_db()
+            with sqlite3.connect(db_path) as conn:
+                expected_book_count = int(
+                    conn.execute("SELECT COUNT(*) FROM sources WHERE type = 'book'").fetchone()[0]
+                )
             assert expected_book_count >= 8
 
             book_select = dialog.locator("#byo-pdf-book-select")

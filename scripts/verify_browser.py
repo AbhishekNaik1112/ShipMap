@@ -20,11 +20,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Iterable
 
-import yaml
 from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CONTENT_DIR = REPO_ROOT / "content"
 
 PROXY_ENV_KEYS: tuple[str, ...] = (
     "http_proxy",
@@ -62,10 +60,11 @@ AUDIT_ROUTES: tuple[str, ...] = (
 
 
 def get_expected_quiz_card_count() -> int:
+    db_path = ensure_local_sqlite_db()
     total = 0
-    for path in sorted((CONTENT_DIR / "concepts").glob("*.yaml")):
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        total += len(data.get("quiz", []))
+    with sqlite3.connect(db_path) as conn:
+        for (raw_quiz,) in conn.execute("SELECT quiz_json FROM concepts"):
+            total += len(json.loads(raw_quiz))
     return total
 
 COOP_COEP_ISOLATED_ROUTES: tuple[str, ...] = (
@@ -117,10 +116,8 @@ def ensure_local_sqlite_db() -> Path:
     db_path = REPO_ROOT / "dist" / "shipmap_local.db"
     schema_path = REPO_ROOT / "infra" / "d1" / "migrations" / "0001_shipmap_schema.sql"
     principles_schema_path = REPO_ROOT / "infra" / "d1" / "migrations" / "0002_principles.sql"
-    principles_seed_path = REPO_ROOT / "infra" / "d1" / "seeds" / "0002_principles_seed.sql"
     fp_schema_path = REPO_ROOT / "infra" / "d1" / "migrations" / "0003_first_principles_stage.sql"
-    fp_seed_path = REPO_ROOT / "infra" / "d1" / "seeds" / "0003_four_stage_curriculum_seed.sql"
-    seed_sql_path = REPO_ROOT / "dist" / "shipmap_seed.sql"
+    fixture_sql_path = REPO_ROOT / "infra" / "d1" / "fixtures" / "ci_fixture.sql"
 
     needs_seed = not db_path.exists()
     if not needs_seed:
@@ -128,28 +125,21 @@ def ensure_local_sqlite_db() -> Path:
             with sqlite3.connect(db_path) as conn:
                 count = conn.execute("SELECT COUNT(*) FROM projects").fetchone()[0]
                 p_count = conn.execute("SELECT COUNT(*) FROM principles").fetchone()[0]
-                if int(count) < 42 or int(p_count) < 20:
+                if int(count) < 11 or int(p_count) < 2:
                     needs_seed = True
         except sqlite3.Error:
             needs_seed = True
 
     if needs_seed:
         db_path.parent.mkdir(parents=True, exist_ok=True)
-        if not seed_sql_path.exists():
-            subprocess.run(
-                [sys.executable, str(REPO_ROOT / "scripts" / "sync_d1_content.py"), "--generate-sql", str(seed_sql_path)],
-                cwd=str(REPO_ROOT),
-                check=True,
-            )
         if db_path.exists():
             db_path.unlink()
         with sqlite3.connect(db_path) as conn:
+            conn.execute("PRAGMA foreign_keys = ON;")
             conn.executescript(schema_path.read_text(encoding="utf-8"))
             conn.executescript(principles_schema_path.read_text(encoding="utf-8"))
-            conn.executescript(seed_sql_path.read_text(encoding="utf-8"))
-            conn.executescript(principles_seed_path.read_text(encoding="utf-8"))
             conn.executescript(fp_schema_path.read_text(encoding="utf-8"))
-            conn.executescript(fp_seed_path.read_text(encoding="utf-8"))
+            conn.executescript(fixture_sql_path.read_text(encoding="utf-8"))
     return db_path
 
 

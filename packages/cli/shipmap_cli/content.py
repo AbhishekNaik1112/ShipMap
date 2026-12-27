@@ -1,18 +1,53 @@
-"""Local YAML content loader for shipmap-cli."""
+"""Local SQLite/D1 content loader for shipmap-cli."""
 
 from __future__ import annotations
 
+import json
+import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import yaml
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
-def _load_yaml(path: Path) -> dict[str, Any]:
-    with path.open("r", encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
-    return data if isinstance(data, dict) else {}
+def _ensure_sqlite_db(db_path: Path) -> Path:
+    needs_seed = not db_path.is_file()
+    if not needs_seed:
+        try:
+            with sqlite3.connect(db_path) as conn:
+                cnt = conn.execute("SELECT COUNT(*) FROM tracks").fetchone()[0]
+                if int(cnt) == 0:
+                    needs_seed = True
+        except sqlite3.Error:
+            needs_seed = True
+
+    if needs_seed:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        migrations = [
+            REPO_ROOT / "infra" / "d1" / "migrations" / "0001_shipmap_schema.sql",
+            REPO_ROOT / "infra" / "d1" / "migrations" / "0002_principles.sql",
+            REPO_ROOT / "infra" / "d1" / "migrations" / "0003_first_principles_stage.sql",
+        ]
+        fixture = REPO_ROOT / "infra" / "d1" / "fixtures" / "ci_fixture.sql"
+        if not fixture.is_file():
+            raise FileNotFoundError(f"Missing SQLite DB '{db_path}' and CI fixture '{fixture}'.")
+        with sqlite3.connect(db_path) as conn:
+            conn.execute("PRAGMA foreign_keys = ON;")
+            for mig in migrations:
+                if mig.is_file():
+                    conn.executescript(mig.read_text(encoding="utf-8"))
+            conn.executescript(fixture.read_text(encoding="utf-8"))
+    return db_path
+
+
+def _parse_json(raw: Any, default: Any) -> Any:
+    if raw is None or raw == "":
+        return default
+    try:
+        return json.loads(str(raw))
+    except json.JSONDecodeError:
+        return default
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,7 +63,8 @@ class ExerciseInfo:
     verification_spec: dict[str, Any]
     starter_files: list[str]
     test_files: list[str]
-    exercise_dir: Path
+    starter_file_contents: dict[str, str] = field(default_factory=dict)
+    test_file_contents: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,7 +76,6 @@ class ProjectInfo:
     estimated_hours: int | float
     runtime_tier: str
     builds_on: list[str]
-    project_dir: Path
     exercises: list[ExerciseInfo] = field(default_factory=list)
 
 
@@ -56,96 +91,89 @@ class TrackInfo:
 
 
 class ContentCatalog:
-    """In-memory index of ShipMap tracks, projects, and exercises from content/."""
+    """In-memory index of ShipMap tracks, projects, and exercises loaded from SQLite/D1."""
 
-    def __init__(self, content_dir: Path) -> None:
-        self.content_dir = content_dir.resolve()
+    def __init__(self, db_path: Path) -> None:
+        self.db_path = db_path.resolve()
+        self.content_dir = self.db_path
         self.tracks: dict[str, TrackInfo] = {}
         self.projects: dict[str, ProjectInfo] = {}
         self.exercises: dict[str, ExerciseInfo] = {}
         self._load()
 
     def _load(self) -> None:
-        tracks_dir = self.content_dir / "tracks"
-        loaded_tracks: list[TrackInfo] = []
-        if tracks_dir.is_dir():
-            for path in sorted(tracks_dir.glob("*.yaml")):
-                raw = _load_yaml(path)
-                tid = str(raw.get("id", "")).strip()
-                if not tid:
-                    continue
-                loaded_tracks.append(
-                    TrackInfo(
-                        id=tid,
-                        number=str(raw.get("number", "")).strip(),
-                        title=str(raw.get("title", tid)).strip(),
-                        tagline=str(raw.get("tagline", "")).strip(),
-                        status=str(raw.get("status", "metadata_only")).strip(),
-                        builds_on_tracks=[str(x) for x in raw.get("builds_on_tracks", [])],
-                        project_ids=[str(x) for x in raw.get("projects", [])],
-                    )
+        resolved = _ensure_sqlite_db(self.db_path)
+        with sqlite3.connect(resolved) as conn:
+            conn.row_factory = sqlite3.Row
+
+            proj_rows = conn.execute(
+                "SELECT * FROM projects ORDER BY track_id, sort_order, id"
+            ).fetchall()
+            proj_track_map = {str(r["id"]): str(r["track_id"]) for r in proj_rows}
+
+            exercises_by_proj: dict[str, list[ExerciseInfo]] = {}
+            for row in conn.execute("SELECT * FROM exercises ORDER BY project_id, order_num, slug"):
+                pid = str(row["project_id"])
+                slug = str(row["slug"])
+                ex_id = str(row["id"])
+                starter_items = _parse_json(row["starter_files_json"], [])
+                test_items = _parse_json(row["test_files_json"], [])
+                starter_contents = {
+                    str(item["path"]): str(item.get("content", ""))
+                    for item in starter_items
+                    if isinstance(item, dict) and "path" in item
+                }
+                test_contents = {
+                    str(item["path"]): str(item.get("content", ""))
+                    for item in test_items
+                    if isinstance(item, dict) and "path" in item
+                }
+                ex_info = ExerciseInfo(
+                    id=ex_id,
+                    slug=slug,
+                    project_id=pid,
+                    track_id=proj_track_map.get(pid, ""),
+                    title=str(row["title"]),
+                    order=int(row["order_num"]),
+                    estimated_minutes=int(row["estimated_minutes"]),
+                    runtime_tier=str(row["runtime_tier"]),
+                    verification_spec=dict(_parse_json(row["verification_spec_json"], {})),
+                    starter_files=list(starter_contents.keys()),
+                    test_files=list(test_contents.keys()),
+                    starter_file_contents=starter_contents,
+                    test_file_contents=test_contents,
                 )
-        loaded_tracks.sort(key=lambda t: (t.number, t.id))
-        for track in loaded_tracks:
-            self.tracks[track.id] = track
+                exercises_by_proj.setdefault(pid, []).append(ex_info)
+                self.exercises[ex_id] = ex_info
 
-        projects_dir = self.content_dir / "projects"
-        if projects_dir.is_dir():
-            for proj_dir in sorted(d for d in projects_dir.iterdir() if d.is_dir()):
-                proj_yaml = proj_dir / "project.yaml"
-                if not proj_yaml.is_file():
-                    continue
-                raw_proj = _load_yaml(proj_yaml)
-                pid = str(raw_proj.get("id", "")).strip()
-                if not pid:
-                    continue
-                track_id = str(raw_proj.get("track_id", "")).strip()
-
-                exercise_slugs = [str(s) for s in raw_proj.get("exercises", [])]
-                if not exercise_slugs and (proj_dir / "exercises").is_dir():
-                    exercise_slugs = sorted(
-                        d.name for d in (proj_dir / "exercises").iterdir() if d.is_dir()
-                    )
-
-                ex_list: list[ExerciseInfo] = []
-                for ex_slug in exercise_slugs:
-                    ex_dir = proj_dir / "exercises" / ex_slug
-                    ex_yaml = ex_dir / "exercise.yaml"
-                    if not ex_yaml.is_file():
-                        continue
-                    raw_ex = _load_yaml(ex_yaml)
-                    ex_id = str(raw_ex.get("id", f"{pid}/{ex_slug}")).strip()
-                    slug = str(raw_ex.get("slug", ex_slug)).strip()
-                    ex_info = ExerciseInfo(
-                        id=ex_id,
-                        slug=slug,
-                        project_id=pid,
-                        track_id=track_id,
-                        title=str(raw_ex.get("title", slug)).strip(),
-                        order=int(raw_ex.get("order", len(ex_list) + 1)),
-                        estimated_minutes=int(raw_ex.get("estimated_minutes", 0)),
-                        runtime_tier=str(
-                            raw_ex.get("runtime_tier", raw_proj.get("runtime_tier", "local_cli"))
-                        ).strip(),
-                        verification_spec=dict(raw_ex.get("verification_spec", {})),
-                        starter_files=[str(f) for f in raw_ex.get("starter_files", [])],
-                        test_files=[str(f) for f in raw_ex.get("test_files", [])],
-                        exercise_dir=ex_dir,
-                    )
-                    ex_list.append(ex_info)
-                    self.exercises[ex_id] = ex_info
-
-                ex_list.sort(key=lambda e: (e.order, e.slug))
+            projects_by_track: dict[str, list[str]] = {}
+            for row in proj_rows:
+                pid = str(row["id"])
+                tid = str(row["track_id"])
+                ex_list = sorted(exercises_by_proj.get(pid, []), key=lambda e: (e.order, e.slug))
                 self.projects[pid] = ProjectInfo(
                     id=pid,
-                    track_id=track_id,
-                    title=str(raw_proj.get("title", pid)).strip(),
-                    difficulty=str(raw_proj.get("difficulty", "")).strip(),
-                    estimated_hours=raw_proj.get("estimated_hours", 0),
-                    runtime_tier=str(raw_proj.get("runtime_tier", "local_cli")).strip(),
-                    builds_on=[str(b) for b in raw_proj.get("builds_on", [])],
-                    project_dir=proj_dir,
+                    track_id=tid,
+                    title=str(row["title"]),
+                    difficulty=str(row["difficulty"]),
+                    estimated_hours=int(row["estimated_hours"]),
+                    runtime_tier=str(row["runtime_tier"]),
+                    builds_on=[str(b) for b in _parse_json(row["builds_on_json"], [])],
                     exercises=ex_list,
+                )
+                projects_by_track.setdefault(tid, []).append(pid)
+
+            for row in conn.execute("SELECT * FROM tracks ORDER BY sort_order, number, id"):
+                tid = str(row["id"])
+                status = str(row["status"])
+                self.tracks[tid] = TrackInfo(
+                    id=tid,
+                    number=str(row["number"]),
+                    title=str(row["title"]),
+                    tagline=str(row["tagline"]),
+                    status=status,
+                    builds_on_tracks=[str(x) for x in _parse_json(row["builds_on_tracks_json"], [])],
+                    project_ids=projects_by_track.get(tid, []) if status == "active" else [],
                 )
 
     def resolve_track(self, track_filter: str) -> TrackInfo:
@@ -248,7 +276,7 @@ class ContentCatalog:
             raw_proj, raw_ex = parts[0].strip(), parts[1].strip()
 
         if raw_proj not in self.projects:
-            raise ValueError(f"Project '{raw_proj}' not found in '{self.content_dir}'.")
+            raise ValueError(f"Project '{raw_proj}' not found in '{self.db_path}'.")
 
         proj = self.projects[raw_proj]
         if not proj.exercises:

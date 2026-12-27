@@ -38,53 +38,35 @@ _TOKEN_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 
-def _is_valid_content_dir(candidate: Path) -> bool:
-    return (
-        candidate.is_dir()
-        and (candidate / "tracks").is_dir()
-        and (candidate / "projects").is_dir()
-    )
-
-
 def resolve_content_dir(explicit: str | Path | None = None) -> Path:
-    """Resolve the local ShipMap content/ directory.
-
-    Precedence:
-    1. Explicit --content-dir argument
-    2. SHIPMAP_CONTENT_DIR environment variable
-    3. Nearest ancestor containing content/tracks and content/projects
-       (searching from CWD, then from this package's path)
-    """
+    """Resolve the local ShipMap SQLite DB path (replaces legacy content/ dir)."""
     if explicit is not None and str(explicit).strip():
         candidate = Path(explicit).expanduser().resolve()
-        if not _is_valid_content_dir(candidate):
-            raise FileNotFoundError(
-                f"Invalid content directory '{candidate}': expected 'tracks/' and 'projects/' subdirectories."
-            )
-        return candidate
+        if candidate.is_file():
+            return candidate
+        raise FileNotFoundError(f"Invalid ShipMap DB path '{candidate}'.")
 
-    env_dir = os.environ.get("SHIPMAP_CONTENT_DIR", "").strip()
-    if env_dir:
-        candidate = Path(env_dir).expanduser().resolve()
-        if not _is_valid_content_dir(candidate):
-            raise FileNotFoundError(
-                f"Invalid SHIPMAP_CONTENT_DIR '{candidate}': expected 'tracks/' and 'projects/' subdirectories."
-            )
-        return candidate
+    for env_key in ("SHIPMAP_SQLITE_PATH", "SHIPMAP_CONTENT_DIR"):
+        env_val = os.environ.get(env_key, "").strip()
+        if env_val:
+            candidate = Path(env_val).expanduser().resolve()
+            if candidate.is_file():
+                return candidate
+            raise FileNotFoundError(f"Invalid {env_key} '{candidate}'.")
 
     roots = [Path.cwd().resolve(), Path(__file__).resolve().parent]
     seen: set[Path] = set()
     for start in roots:
         for base in (start, *start.parents):
-            for candidate in (base, base / "content"):
-                if candidate in seen:
-                    continue
-                seen.add(candidate)
-                if _is_valid_content_dir(candidate):
-                    return candidate
+            candidate = (base / "dist" / "shipmap_local.db").resolve()
+            if candidate in seen:
+                continue
+            seen.add(candidate)
+            if candidate.is_file() or (base / "infra" / "d1" / "fixtures" / "ci_fixture.sql").is_file():
+                return candidate
 
     raise FileNotFoundError(
-        "Could not locate ShipMap 'content/' directory. Pass --content-dir or set SHIPMAP_CONTENT_DIR."
+        "Could not locate ShipMap SQLite DB or CI fixture. Set SHIPMAP_SQLITE_PATH or pass --content-dir <db-path>."
     )
 
 

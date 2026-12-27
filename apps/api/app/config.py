@@ -10,13 +10,8 @@ from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
-def _default_content_dir() -> Path:
-    repo_candidate = Path(__file__).resolve().parents[3] / "content"
-    if repo_candidate.is_dir():
-        return repo_candidate
-    cwd_candidate = Path.cwd() / "content"
-    if cwd_candidate.is_dir():
-        return cwd_candidate
+def _default_sqlite_path() -> Path:
+    repo_candidate = Path(__file__).resolve().parents[3] / "dist" / "shipmap_local.db"
     return repo_candidate
 
 
@@ -53,6 +48,10 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     cookie_max_age_seconds: int = 60 * 60 * 24 * 7
     content_dir: str = ""
+    sqlite_path: str = Field(
+        default="",
+        validation_alias=AliasChoices("SHIPMAP_SQLITE_PATH", "sqlite_path"),
+    )
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -71,10 +70,16 @@ class Settings(BaseSettings):
         return ["http://localhost:3000", "http://127.0.0.1:3000"]
 
     @property
+    def resolved_sqlite_path(self) -> Path:
+        if self.sqlite_path.strip():
+            return Path(self.sqlite_path.strip())
+        return _default_sqlite_path()
+
+    @property
     def resolved_content_dir(self) -> Path:
         if self.content_dir.strip():
             return Path(self.content_dir.strip())
-        return _default_content_dir()
+        return self.resolved_sqlite_path
 
     @property
     def github_oauth_configured(self) -> bool:

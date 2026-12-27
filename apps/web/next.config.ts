@@ -5,11 +5,6 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   serverExternalPackages: ["node:sqlite"],
   outputFileTracingRoot: path.join(__dirname, "../.."),
-  outputFileTracingIncludes: {
-    "/**": ["../../content/**/*"],
-    "/studio": ["../../content/**/*"],
-    "/studio/**/*": ["../../content/**/*"],
-  },
   webpack: (config, { isServer, webpack }) => {
     config.resolve.alias = {
       ...config.resolve.alias,

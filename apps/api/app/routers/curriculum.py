@@ -15,7 +15,7 @@ _CURRICULUM_CACHE_TTL = 300
 
 
 def _resolve_stage(difficulty: object, explicit_stage: object = None) -> str:
-    if explicit_stage in ("beginner", "intermediate", "advanced"):
+    if explicit_stage in ("first_principles", "beginner", "intermediate", "advanced"):
         return str(explicit_stage)
     if difficulty == "foundation":
         return "beginner"

@@ -17,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CONTENT_DIR = REPO_ROOT / "content"
+CONTENT_DIR = REPO_ROOT / "dist" / "shipmap_local.db"
 APPS_API_DIR = REPO_ROOT / "apps" / "api"
 
 if str(APPS_API_DIR) not in sys.path:
@@ -48,7 +48,7 @@ def _run_alembic_upgrade(db_path: Path, secret_env: dict[str, str]) -> None:
     env = os.environ.copy()
     env["DATABASE_URL"] = f"sqlite+aiosqlite:///{db_path.as_posix()}"
     env["SECRET_KEY"] = "shipmap-cli-test-secret-key-32bytes"
-    env["CONTENT_DIR"] = str(CONTENT_DIR)
+    env["SHIPMAP_SQLITE_PATH"] = str(CONTENT_DIR)
     env.pop("REDIS_URL", None)
     env.pop("CLI_RECEIPT_SECRET", None)
     env.pop("CLI_SIGNING_SECRET", None)

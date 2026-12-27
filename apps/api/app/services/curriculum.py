@@ -1,45 +1,61 @@
-"""Curriculum loader, canonical ID normalizer, and wikilink extractor."""
+"""Curriculum loader backed by SQLite/D1 schema + canonical ID normalization."""
 
 from __future__ import annotations
 
+import json
 import re
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
 from typing import Any
 
-import yaml
-
 from app.config import get_settings
 
 WIKILINK_RE = re.compile(r"\[\[([^[\]\r\n]+?)\]\]")
+REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
-def _load_yaml(path: Path) -> dict[str, Any]:
-    with path.open("r", encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
-    return data if isinstance(data, dict) else {}
+def _ensure_sqlite_db(db_path: Path) -> Path:
+    """Ensure SQLite curriculum DB exists; auto-seed CI fixture when missing."""
+    needs_seed = not db_path.is_file()
+    if not needs_seed:
+        try:
+            with sqlite3.connect(db_path) as conn:
+                cnt = conn.execute("SELECT COUNT(*) FROM tracks").fetchone()[0]
+                if int(cnt) == 0:
+                    needs_seed = True
+        except sqlite3.Error:
+            needs_seed = True
+
+    if needs_seed:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        migrations = [
+            REPO_ROOT / "infra" / "d1" / "migrations" / "0001_shipmap_schema.sql",
+            REPO_ROOT / "infra" / "d1" / "migrations" / "0002_principles.sql",
+            REPO_ROOT / "infra" / "d1" / "migrations" / "0003_first_principles_stage.sql",
+        ]
+        fixture = REPO_ROOT / "infra" / "d1" / "fixtures" / "ci_fixture.sql"
+        if not fixture.is_file():
+            raise FileNotFoundError(f"Missing curriculum database '{db_path}' and CI fixture '{fixture}'.")
+        with sqlite3.connect(db_path) as conn:
+            conn.execute("PRAGMA foreign_keys = ON;")
+            for mig in migrations:
+                if mig.is_file():
+                    conn.executescript(mig.read_text(encoding="utf-8"))
+            conn.executescript(fixture.read_text(encoding="utf-8"))
+    return db_path
 
 
-def _read_dir_files(directory: Path, file_names: list[str] | None = None) -> dict[str, str]:
-    if not directory.is_dir():
-        return {}
-    files: dict[str, str] = {}
-    if file_names:
-        for rel in file_names:
-            target = (directory / rel).resolve()
-            if target.is_file() and directory.resolve() in target.parents:
-                files[rel] = target.read_text(encoding="utf-8")
-        return files
-
-    for path in sorted(directory.rglob("*")):
-        if not path.is_file():
-            continue
-        if "__pycache__" in path.parts or path.suffix == ".pyc":
-            continue
-        rel = path.relative_to(directory).as_posix()
-        files[rel] = path.read_text(encoding="utf-8")
-    return files
+def _parse_json(raw: Any, default: Any) -> Any:
+    if raw is None or raw == "":
+        return default
+    if isinstance(raw, (list, dict)):
+        return raw
+    try:
+        return json.loads(str(raw))
+    except json.JSONDecodeError:
+        return default
 
 
 @dataclass(slots=True)
@@ -58,10 +74,10 @@ class QuizCardMeta:
 
 
 class CurriculumStore:
-    """In-memory parsed representation of ShipMap's content/ directory."""
+    """In-memory indexed view of ShipMap's SQLite/D1 curriculum database."""
 
-    def __init__(self, content_dir: Path) -> None:
-        self.content_dir = content_dir
+    def __init__(self, db_path: Path) -> None:
+        self.db_path = db_path
         self.sources: dict[str, dict[str, Any]] = {}
         self.concepts: dict[str, dict[str, Any]] = {}
         self.tracks: dict[str, dict[str, Any]] = {}
@@ -76,21 +92,29 @@ class CurriculumStore:
         self._load()
 
     def _load(self) -> None:
-        sources_path = self.content_dir / "sources" / "books.yaml"
-        if sources_path.is_file():
-            sources_yaml = _load_yaml(sources_path)
-            for src in sources_yaml.get("sources", []):
-                if isinstance(src, dict) and "id" in src:
-                    self.sources[str(src["id"])] = src
+        resolved = _ensure_sqlite_db(self.db_path)
+        with sqlite3.connect(resolved) as conn:
+            conn.row_factory = sqlite3.Row
 
-        concepts_dir = self.content_dir / "concepts"
-        if concepts_dir.is_dir():
-            for path in sorted(concepts_dir.glob("*.yaml")):
-                concept = _load_yaml(path)
-                cid = str(concept["id"])
+            for row in conn.execute("SELECT * FROM sources ORDER BY id"):
+                self.sources[str(row["id"])] = {
+                    "id": str(row["id"]),
+                    "type": str(row["type"]),
+                    "title": str(row["title"]),
+                    "authors": _parse_json(row["authors_json"], []),
+                    "year": int(row["year"]),
+                    "isbn": row["isbn"],
+                    "publisher": row["publisher"],
+                    "url": str(row["url"]),
+                }
+
+            for row in conn.execute("SELECT * FROM concepts ORDER BY id"):
+                cid = str(row["id"])
+                refs = _parse_json(row["sources_json"], [])
                 enriched_sources: list[dict[str, Any]] = []
-                for ref in concept.get("sources", []):
-                    src_meta = self.sources.get(str(ref.get("source_id", "")), {})
+                for ref in refs:
+                    src_id = str(ref.get("source_id", ""))
+                    src_meta = self.sources.get(src_id, {})
                     enriched_sources.append(
                         {
                             "source_id": ref.get("source_id"),
@@ -102,88 +126,139 @@ class CurriculumStore:
                             "year": src_meta.get("year"),
                         }
                     )
-                concept["enriched_sources"] = enriched_sources
-                self.concepts[cid] = concept
+                self.concepts[cid] = {
+                    "id": cid,
+                    "title": str(row["title"]),
+                    "definition": str(row["definition"]),
+                    "layman_steps": _parse_json(row["layman_steps_json"], []),
+                    "tags": _parse_json(row["tags_json"], []),
+                    "sources": refs,
+                    "enriched_sources": enriched_sources,
+                    "quiz": _parse_json(row["quiz_json"], []),
+                    "license": str(row["license"]),
+                }
 
-        # Build deterministic quiz card catalog ordered by (concept_id, quiz_index)
-        order_idx = 0
-        for cid in sorted(self.concepts):
-            concept = self.concepts[cid]
-            for quiz in concept.get("quiz", []):
-                qid = str(quiz["id"])
-                canonical_id = f"{cid}:{qid}"
-                meta = QuizCardMeta(
-                    quiz_item_id=canonical_id,
-                    concept_id=cid,
-                    quiz_id=qid,
-                    concept_title=str(concept.get("title", cid)),
-                    tags=list(concept.get("tags", [])),
-                    question=str(quiz["question"]),
-                    expected_answer=str(quiz["expected_answer"]),
-                    explanation=str(quiz["explanation"]),
-                    common_misconception=str(quiz["common_misconception"]),
-                    sources=list(concept.get("enriched_sources", [])),
-                    order_index=order_idx,
-                )
-                self.quiz_cards[canonical_id] = meta
-                self.ordered_quiz_ids.append(canonical_id)
-                order_idx += 1
-
-                if qid in self._bare_quiz_map:
-                    self._ambiguous_quiz_ids.add(qid)
-                else:
-                    self._bare_quiz_map[qid] = canonical_id
-
-        tracks_dir = self.content_dir / "tracks"
-        if tracks_dir.is_dir():
-            loaded_tracks: list[dict[str, Any]] = []
-            for path in sorted(tracks_dir.glob("*.yaml")):
-                loaded_tracks.append(_load_yaml(path))
-            loaded_tracks.sort(key=lambda t: str(t.get("number", "")))
-            for track in loaded_tracks:
-                self.tracks[str(track["id"])] = track
-
-        projects_dir = self.content_dir / "projects"
-        if projects_dir.is_dir():
-            for proj_dir in sorted(d for d in projects_dir.iterdir() if d.is_dir()):
-                proj = _load_yaml(proj_dir / "project.yaml")
-                pid = str(proj["id"])
-                overview_path = proj_dir / "overview.md"
-                proj["overview_md"] = (
-                    overview_path.read_text(encoding="utf-8").strip()
-                    if overview_path.is_file()
-                    else ""
-                )
-                exercises_list: list[dict[str, Any]] = []
-                for ex_slug in proj.get("exercises", []):
-                    ex_dir = proj_dir / "exercises" / str(ex_slug)
-                    ex = _load_yaml(ex_dir / "exercise.yaml")
-                    canonical_ex_id = str(ex["id"])
-                    prompt_path = ex_dir / "prompt.md"
-                    ex["project_id"] = pid
-                    ex["track_id"] = proj.get("track_id")
-                    ex["prompt_md"] = (
-                        prompt_path.read_text(encoding="utf-8").strip()
-                        if prompt_path.is_file()
-                        else ""
+            order_idx = 0
+            for cid in sorted(self.concepts):
+                concept = self.concepts[cid]
+                for quiz in concept.get("quiz", []):
+                    qid = str(quiz["id"])
+                    canonical_id = f"{cid}:{qid}"
+                    meta = QuizCardMeta(
+                        quiz_item_id=canonical_id,
+                        concept_id=cid,
+                        quiz_id=qid,
+                        concept_title=str(concept.get("title", cid)),
+                        tags=list(concept.get("tags", [])),
+                        question=str(quiz["question"]),
+                        expected_answer=str(quiz["expected_answer"]),
+                        explanation=str(quiz["explanation"]),
+                        common_misconception=str(quiz["common_misconception"]),
+                        sources=list(concept.get("enriched_sources", [])),
+                        order_index=order_idx,
                     )
-                    ex["starter_file_contents"] = _read_dir_files(
-                        ex_dir / "starter", ex.get("starter_files")
-                    )
-                    ex["test_file_contents"] = _read_dir_files(
-                        ex_dir / "tests", ex.get("test_files")
-                    )
-                    self.exercises[canonical_ex_id] = ex
-                    exercises_list.append(ex)
+                    self.quiz_cards[canonical_id] = meta
+                    self.ordered_quiz_ids.append(canonical_id)
+                    order_idx += 1
 
-                    slug = str(ex.get("slug", ex_slug))
-                    if slug in self._bare_exercise_map:
-                        self._ambiguous_exercise_slugs.add(slug)
+                    if qid in self._bare_quiz_map:
+                        self._ambiguous_quiz_ids.add(qid)
                     else:
-                        self._bare_exercise_map[slug] = canonical_ex_id
+                        self._bare_quiz_map[qid] = canonical_id
 
-                proj["loaded_exercises"] = exercises_list
-                self.projects[pid] = proj
+            exercises_by_proj: dict[str, list[dict[str, Any]]] = {}
+            proj_track_map: dict[str, str] = {}
+            for row in conn.execute("SELECT id, track_id FROM projects"):
+                proj_track_map[str(row["id"])] = str(row["track_id"])
+
+            for row in conn.execute("SELECT * FROM exercises ORDER BY project_id, order_num, slug"):
+                canonical_ex_id = str(row["id"])
+                pid = str(row["project_id"])
+                slug = str(row["slug"])
+                starter_items = _parse_json(row["starter_files_json"], [])
+                test_items = _parse_json(row["test_files_json"], [])
+                starter_contents = {
+                    str(item["path"]): str(item.get("content", ""))
+                    for item in starter_items
+                    if isinstance(item, dict) and "path" in item
+                }
+                test_contents = {
+                    str(item["path"]): str(item.get("content", ""))
+                    for item in test_items
+                    if isinstance(item, dict) and "path" in item
+                }
+                ex: dict[str, Any] = {
+                    "id": canonical_ex_id,
+                    "slug": slug,
+                    "project_id": pid,
+                    "track_id": proj_track_map.get(pid, ""),
+                    "title": str(row["title"]),
+                    "order": int(row["order_num"]),
+                    "stage": str(row["stage"]),
+                    "estimated_minutes": int(row["estimated_minutes"]),
+                    "runtime_tier": str(row["runtime_tier"]),
+                    "concepts": _parse_json(row["concepts_json"], []),
+                    "try_first": _parse_json(row["try_first_json"], []),
+                    "scope_guardrails": _parse_json(row["scope_guardrails_json"], []),
+                    "verification_spec": _parse_json(row["verification_spec_json"], {}),
+                    "starter_files": list(starter_contents.keys()),
+                    "test_files": list(test_contents.keys()),
+                    "starter_file_contents": starter_contents,
+                    "test_file_contents": test_contents,
+                    "prompt_md": str(row["prompt_md"]),
+                    "layman_steps": _parse_json(row["layman_steps_json"], []),
+                    "license": str(row["license"]),
+                }
+                self.exercises[canonical_ex_id] = ex
+                exercises_by_proj.setdefault(pid, []).append(ex)
+
+                if slug in self._bare_exercise_map:
+                    self._ambiguous_exercise_slugs.add(slug)
+                else:
+                    self._bare_exercise_map[slug] = canonical_ex_id
+
+            projects_by_track: dict[str, list[str]] = {}
+            for row in conn.execute("SELECT * FROM projects ORDER BY track_id, sort_order, id"):
+                pid = str(row["id"])
+                tid = str(row["track_id"])
+                ex_list = exercises_by_proj.get(pid, [])
+                self.projects[pid] = {
+                    "id": pid,
+                    "track_id": tid,
+                    "title": str(row["title"]),
+                    "difficulty": str(row["difficulty"]),
+                    "stage": str(row["stage"]),
+                    "estimated_hours": int(row["estimated_hours"]),
+                    "runtime_tier": str(row["runtime_tier"]),
+                    "stack": _parse_json(row["stack_json"], []),
+                    "builds_on": _parse_json(row["builds_on_json"], []),
+                    "first_pass": str(row["first_pass"]),
+                    "final_capstone": str(row["final_capstone"]),
+                    "read_and_investigate": _parse_json(row["read_and_investigate_json"], []),
+                    "overview_md": str(row["overview_md"]),
+                    "plain_english_summary": str(row["plain_english_summary"]),
+                    "exercises": [ex["slug"] for ex in ex_list],
+                    "loaded_exercises": ex_list,
+                    "license": str(row["license"]),
+                }
+                projects_by_track.setdefault(tid, []).append(pid)
+
+            for row in conn.execute("SELECT * FROM tracks ORDER BY sort_order, number, id"):
+                tid = str(row["id"])
+                status = str(row["status"])
+                self.tracks[tid] = {
+                    "id": tid,
+                    "number": str(row["number"]),
+                    "title": str(row["title"]),
+                    "tagline": str(row["tagline"]),
+                    "status": status,
+                    "core_focus": _parse_json(row["core_focus_json"], []),
+                    "primary_stack": _parse_json(row["primary_stack_json"], []),
+                    "builds_on_tracks": _parse_json(row["builds_on_tracks_json"], []),
+                    "projects": projects_by_track.get(tid, []) if status == "active" else [],
+                    "planned_projects": _parse_json(row["planned_projects_json"], []),
+                    "license": str(row["license"]),
+                }
 
     def normalize_exercise_id(self, raw_slug: str) -> str | None:
         cleaned = raw_slug.strip().strip("/")
@@ -236,11 +311,11 @@ _stores: dict[str, CurriculumStore] = {}
 
 
 def get_curriculum_store() -> CurriculumStore:
-    content_dir = get_settings().resolved_content_dir.resolve()
-    key = str(content_dir)
+    db_path = get_settings().resolved_sqlite_path.resolve()
+    key = str(db_path)
     with _store_lock:
         store = _stores.get(key)
         if store is None:
-            store = CurriculumStore(content_dir)
+            store = CurriculumStore(db_path)
             _stores[key] = store
         return store

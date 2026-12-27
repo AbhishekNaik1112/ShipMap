@@ -52,36 +52,29 @@ jobs:
       - name: "Gate 2: Verify OKLCH gamut, WCAG 2.x, and APCA contrast"
         run: python scripts/contrast_check.py
 
-      - name: "Gate 3: Validate curriculum content, DAG, quizzes, and syntax"
-        run: python scripts/validate_content.py
+      - name: "Gate 3: Run Python unit, FastAPI & CLI tests"
+        run: pytest tests/test_tokens.py tests/test_api.py tests/test_cli.py
 
-      - name: "Gate 4: Build and verify deterministic ZIP exports"
-        run: python scripts/export_content.py --verify
-
-      - name: "Gate 5: Run Python unit, content, studio, D1 sync, FastAPI & CLI tests"
-        run: pytest tests/test_tokens.py tests/test_content.py tests/test_exports.py tests/test_studio_content.py tests/test_api.py tests/test_cli.py tests/test_d1_sync.py
-
-      - name: "Gate 6: Run curriculum cache, security, Auth0, sync & admin unit tests"
+      - name: "Gate 4: Run curriculum cache, security, Auth0, sync & admin unit tests"
         run: |
           node --test scripts/test_curriculum_cache.mjs
           node --test scripts/test_batch_b_security.mjs
 
-      - name: "Seed local SQLite curriculum database for DB-only Next.js build"
+      - name: "Seed local SQLite CI fixture for DB-only Next.js build & browser verification"
         run: |
-          python scripts/sync_d1_content.py --generate-sql dist/shipmap_seed.sql
+          mkdir -p dist
           python - <<'PY'
           import sqlite3
           from pathlib import Path
           db_path = Path("dist/shipmap_local.db")
           db_path.unlink(missing_ok=True)
           with sqlite3.connect(db_path) as conn:
+              conn.execute("PRAGMA foreign_keys = ON;")
               conn.executescript(Path("infra/d1/migrations/0001_shipmap_schema.sql").read_text(encoding="utf-8"))
               conn.executescript(Path("infra/d1/migrations/0002_principles.sql").read_text(encoding="utf-8"))
-              conn.executescript(Path("dist/shipmap_seed.sql").read_text(encoding="utf-8"))
-              conn.executescript(Path("infra/d1/seeds/0002_principles_seed.sql").read_text(encoding="utf-8"))
               conn.executescript(Path("infra/d1/migrations/0003_first_principles_stage.sql").read_text(encoding="utf-8"))
-              conn.executescript(Path("infra/d1/seeds/0003_four_stage_curriculum_seed.sql").read_text(encoding="utf-8"))
-          print("Seeded dist/shipmap_local.db for CI build & Playwright verification.")
+              conn.executescript(Path("infra/d1/fixtures/ci_fixture.sql").read_text(encoding="utf-8"))
+          print("Seeded dist/shipmap_local.db from CI fixture.")
           PY
           echo "SHIPMAP_SQLITE_PATH=${{ github.workspace }}/dist/shipmap_local.db" >> "$GITHUB_ENV"
 

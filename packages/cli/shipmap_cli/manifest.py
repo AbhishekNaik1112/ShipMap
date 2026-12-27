@@ -142,8 +142,6 @@ def init_workspace(
             f"Target workspace '{workspace_dir}' already exists and is not empty. Pass --force to overwrite."
         )
 
-    starter_src = exercise.exercise_dir / "starter"
-    tests_src = exercise.exercise_dir / "tests"
     starter_dst = workspace_dir / "starter"
     tests_dst = workspace_dir / "tests"
 
@@ -154,8 +152,21 @@ def init_workspace(
         (workspace_dir / RECEIPT_FILENAME).unlink(missing_ok=True)
 
     workspace_dir.mkdir(parents=True, exist_ok=True)
-    copied_starter = _copy_declared_files(starter_src, starter_dst, exercise.starter_files)
-    copied_tests = _copy_declared_files(tests_src, tests_dst, exercise.test_files)
+    copied_starter: list[str] = []
+    for rel_path in exercise.starter_files:
+        content = exercise.starter_file_contents.get(rel_path, "")
+        target = safe_resolve_relative(starter_dst, rel_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        copied_starter.append(Path(rel_path).as_posix())
+
+    copied_tests: list[str] = []
+    for rel_path in exercise.test_files:
+        content = exercise.test_file_contents.get(rel_path, "")
+        target = safe_resolve_relative(tests_dst, rel_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        copied_tests.append(Path(rel_path).as_posix())
 
     test_suite_hash = compute_test_suite_hash(workspace_dir)
     manifest: dict[str, Any] = {

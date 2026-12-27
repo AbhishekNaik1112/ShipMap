@@ -59,34 +59,33 @@
 - **Tier 3 Local CLI (`packages/cli/` — `shipmap-cli`):** Installable Python CLI (`shipmap list`, `shipmap init`, `shipmap test`/`verify`, `shipmap submit`) supporting `pytest`, `node --test`, Docker, Playwright, k6, and local LLM eval harnesses with deterministic `test_suite_hash` tamper checks and HMAC-SHA256 signed receipt verification against `/api/v1/cli/verify`.
 - **Community Contribution Workflow:** Added [`CONTRIBUTING.md`](./CONTRIBUTING.md), PR checklist (`.github/PULL_REQUEST_TEMPLATE.md`), and Curriculum Proposal issue form (`.github/ISSUE_TEMPLATE/curriculum-proposal.yml`) enforcing the 4-tier schema, source vetting, and CI verification gates.
 
-### Batches A, B & C — Brand Identity, Cloudflare D1 CMS, Auth0 & Stage-Wise Beginner-Friendly Curriculum
-- **Stage-Wise Learning Path (`1. Beginner` -> `2. Intermediate` -> `3. Advanced`):** Expanded ShipMap to **10 active tracks, 22 projects, 66 exercises, 69 concepts, and 69 vetted human sources**, including 9 dedicated Stage 1 Beginner starter projects (`Start Here`) and Explorer stage filters + DAG/Table stage badges.
-- **Plain English Step-by-Step Explanations:** Added structured `plain_english_summary` and `layman_steps` (`title`, `explanation`, everyday `analogy`) surfaced in the Focus Studio `Plain English` tab (first tab in `LeftSpecPane`, with `Task` open by default) and zero-JS Pure Docs (`/docs/*`).
-- **Cloudflare D1 + Auth0 Google Login + `/admin` CMS:** Added 12-table Cloudflare D1 curriculum/user/progress storage (`infra/d1/migrations/0001_shipmap_schema.sql`, `scripts/sync_d1_content.py`), Auth0 OIDC sign-in with signed `HttpOnly` sessions, rate-limited `/admin` CMS endpoints, and SEO/AEO `/llms.txt` index.
-- **100% DB-Only Frontend + Multi-Layer Stampede Cache:** All 9 public routes and `RootLayout` read exclusively from Cloudflare D1 (or `SHIPMAP_SQLITE_PATH` for local/CI builds) via `curriculum-service.ts` + `curriculum-cache.ts` (singleflight stampede coalescing, Stale-While-Revalidate, lightweight DB watermark freshness check, stale-if-error backoff, instant `/admin` ISR invalidation, and `/api/curriculum/health`).
+### Batches A–D — Brand Identity, Cloudflare D1 CMS, Principles, 4-Stage Ladder & Zero-Data Repo
+- **4-Stage End-to-End Learning Path (`0. First Principles` -> `1. Beginner` -> `2. Intermediate` -> `3. Advanced`):** All 10 active tracks (`00`–`09`) progress end-to-end across **42 projects, 126 exercises, 89 concepts, and 75 human sources** stored live in **Cloudflare D1** (`shipmap-db`), complete with `plain_english_summary`, step-by-step `layman_steps`, and a dedicated **Engineering Principles** page (`/principles`, `20` SOLID/DRY/KISS/CAP/security heuristics).
+- **100% DB-Only Frontend + Multi-Layer Stampede Cache:** All public routes (`/` Explorer, `/tracks/*`, `/docs/*`, `/studio/*`, `/review`, `/principles`, `/llms.txt`, `/sitemap.xml`) read strictly from Cloudflare D1 (or `SHIPMAP_SQLITE_PATH` CI fixture locally) via `curriculum-service.ts` + `curriculum-cache.ts` (singleflight stampede coalescing, SWR, watermark freshness check, stale-if-error backoff, instant `/admin` ISR invalidation, and `/api/curriculum/health`).
+- **Clean Zero-Data Git Repository:** Raw curriculum YAML/Markdown files and full DB dumps stay out of Git. Only DB schema migrations (`infra/d1/migrations/`) and a compact synthetic CI test fixture (`infra/d1/fixtures/ci_fixture.sql`) live in the repo; production curriculum edits happen directly in Cloudflare D1 via `/admin`.
 
 ## Repository Structure
 
 ```text
-apps/web/       Next.js 15 App Router frontend (Explorer, Project Overview, Pure Docs, Daily Review, Focus Studio, Admin CMS)
-apps/api/       FastAPI + Alembic backend (Auth, LWW Sync, Notes, FSRS-4.5, Sandbox Proxy, CLI Verify, Discussions)
-packages/cli/   shipmap-cli Tier 3 local verification runner & signed receipt client
-content/        CC BY 4.0 tracks (10 active), projects (22), exercises (66), concepts (69), and sources (69)
-infra/d1/       Cloudflare D1 SQL migrations
-tokens/         W3C DTCG OKLCH design tokens (primitives, light, dark)
-scripts/        Token compiler, contrast checker, Pydantic content validator, ZIP exporter, D1 sync, Playwright audit
-tests/          Python unit, content, studio, D1 sync, FastAPI API, CLI, and Playwright browser suites
+apps/web/             Next.js 15 App Router frontend (Explorer, Project Overview, Pure Docs, Daily Review, Principles, Focus Studio, Admin CMS)
+apps/api/             FastAPI + Alembic backend (Auth, LWW Sync, Notes, FSRS-4.5, Sandbox Proxy, CLI Verify, Discussions)
+packages/cli/         shipmap-cli Tier 3 local verification runner & signed receipt client
+infra/d1/migrations/  Cloudflare D1 SQL schema migrations (0001..0003)
+infra/d1/fixtures/    Compact synthetic CI fixture for offline builds and Playwright/API/CLI tests
+tokens/               W3C DTCG OKLCH design tokens (primitives, light, dark)
+scripts/              Token compiler, contrast checker, cache/security unit suites, Playwright audit
+tests/                Python token, FastAPI API, CLI, and Playwright browser suites
 ```
 
 ## Quickstart & Verification
 
 ### 1. Run Frontend Locally (`apps/web/`)
 
-The Next.js frontend is 100% database-driven. For local development without remote Cloudflare D1 credentials, seed `dist/shipmap_local.db` once and set `SHIPMAP_SQLITE_PATH`:
+The Next.js frontend is 100% database-driven. For local development without remote Cloudflare D1 credentials, seed the CI fixture into `dist/shipmap_local.db` and set `SHIPMAP_SQLITE_PATH`:
 
 ```powershell
-python scripts/sync_d1_content.py --generate-sql dist/shipmap_seed.sql
-python -c "import sqlite3; from pathlib import Path; c=sqlite3.connect('dist/shipmap_local.db'); c.executescript(Path('infra/d1/migrations/0001_shipmap_schema.sql').read_text()); c.executescript(Path('dist/shipmap_seed.sql').read_text())"
+mkdir -Force dist
+python -c "import sqlite3; from pathlib import Path; c=sqlite3.connect('dist/shipmap_local.db'); c.executescript(Path('infra/d1/migrations/0001_shipmap_schema.sql').read_text()); c.executescript(Path('infra/d1/migrations/0002_principles.sql').read_text()); c.executescript(Path('infra/d1/migrations/0003_first_principles_stage.sql').read_text()); c.executescript(Path('infra/d1/fixtures/ci_fixture.sql').read_text())"
 $env:SHIPMAP_SQLITE_PATH = "$PWD\dist\shipmap_local.db"
 npm --prefix apps/web ci
 npm --prefix apps/web run dev
@@ -121,14 +120,7 @@ python scripts/build_tokens.py --check
 python scripts/contrast_check.py
 ```
 
-### 5. Curriculum Validation & ZIP Exports
-
-```powershell
-python scripts/validate_content.py
-python scripts/export_content.py --verify
-```
-
-### 6. Web App Checks (`apps/web/`)
+### 5. Web App Checks (`apps/web/`)
 
 ```powershell
 npm --prefix apps/web run typecheck
@@ -136,17 +128,17 @@ npm --prefix apps/web run lint
 npm --prefix apps/web run build
 ```
 
-### 7. Anti-Slop, Cache, Security, API, CLI & Browser Verification
+### 6. Anti-Slop, Cache, Security, API, CLI & Browser Verification
 
 ```powershell
 npx --no-install impeccable detect --sarif apps/web/src/ > impeccable.sarif
 node --test scripts/test_curriculum_cache.mjs
 node --test scripts/test_batch_b_security.mjs
-pytest tests/test_tokens.py tests/test_content.py tests/test_exports.py tests/test_studio_content.py tests/test_api.py tests/test_cli.py tests/test_d1_sync.py
+pytest tests/test_tokens.py tests/test_api.py tests/test_cli.py
 pytest tests/test_browser.py
 ```
 
 ## Licensing
 
-- **Curriculum Content (`content/`):** [Creative Commons Attribution 4.0 International (CC BY 4.0)](./content/LICENSE)
+- **Live Curriculum (D1):** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)
 - **Platform Source Code:** MIT License
